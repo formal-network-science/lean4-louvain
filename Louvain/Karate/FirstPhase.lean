@@ -12,18 +12,23 @@ namespace Louvain
 
 open Compute
 
-/-- The labels at the end of the first phase, on the network of the club. -/
-def karateLabels : List ℕ :=
-  [21, 21, 12, 12, 10, 16, 16, 12, 32, 12, 10, 21, 12, 12, 32, 32, 16, 21, 32, 21, 32, 21, 32, 25,
-    25, 25, 32, 25, 25, 32, 32, 25, 32, 32]
+/-- The communities of the first pass, numbered from `0` in the order of their labels. -/
+def karateFirst : Fin 34 → Fin 6 :=
+  ![3, 3, 1, 1, 0, 2, 2, 1, 5, 1, 0, 3, 1, 1, 5, 5, 2, 3, 5, 3, 5, 3, 5, 4, 4, 4, 5, 4, 4, 5, 5, 4,
+    5, 5]
 
-/-- The first phase on the network of the club, in the order of the nodes: four sweeps, and the
-labels `karateLabels`. -/
-theorem firstPhase_karate : FirstPhase (natNetwork karateBit karateBit_comm) (List.finRange 34)
-    ![21, 21, 12, 12, 10, 16, 16, 12, 32, 12, 10, 21, 12, 12, 32, 32, 16, 21, 32, 21, 32, 21, 32,
-      25, 25, 25, 32, 25, 25, 32, 32, 25, 32, 32] :=
-  firstPhase_of_mem_runs (k := karateDegree) (M := 156) (L := karateLabels) karateDegree_eq
-    (by decide +kernel) (by norm_num) 4 (mem_runs_of_runLast _ _ _ (by decide +kernel)) rfl
-    (by decide +kernel) (by decide +kernel)
+/-- Four sweeps from single nodes, in the order of the nodes, for every breaking rule. -/
+theorem karate_states : ∀ L ∈ states karateBit karateDegree 156
+      (List.replicate 4 (List.finRange 34)).flatten [List.range 34],
+    isMax karateBit karateDegree 156 L = true ∧
+      ∀ i j, label L i = label L j ↔ karateFirst i = karateFirst j := by
+  decide +kernel
+
+/-- The first pass on the network of the club, in the order of the nodes. -/
+theorem karate_firstPass {P : Setoid (Fin 34)} :
+    PassInOrder (natNetwork karateBit karateBit_comm) ⊥ ((List.finRange 34).map (Quotient.mk ⊥)) P ↔
+      P = Setoid.ker karateFirst :=
+  passInOrder_bot_iff karateDegree_eq (by decide +kernel) (by norm_num) List.mem_finRange 4
+    karate_states
 
 end Louvain

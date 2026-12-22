@@ -74,15 +74,16 @@ theorem firstPhase_gain_nonpos {V : Type*} [Fintype V] {G : Network V} {σ : Lis
     (h : FirstPhase G σ c) (loopless : ∀ i, G.weight i i = 0) (i l : V) : gain G c i l ≤ 0 :=
   h.choose_spec.2.gain_nonpos loopless i l
 
-/-- With self-loops, which the second phase creates, it can happen that a node of a community would
-leave it: there is a network of three nodes on which the first phase ends with all of them together,
-and putting one of them in a community of its own improves the modularity. -/
-theorem exists_firstPhase_gain_pos : ∃ (G : Network (Fin 3)) (σ : List (Fin 3))
-    (c : Fin 3 → Fin 3) (i l : Fin 3),
-    IsOrder σ ∧ FirstPhase G σ c ∧ (∀ j k, c j = c k) ∧ (∀ j, c j ≠ l) ∧ 0 < gain G c i l :=
-  ⟨loopNetwork, [0, 1, 2], fun _ => 2, 0, 0, by unfold IsOrder; decide,
-    Louvain.exists_firstPhase_gain_pos.1, fun _ _ => rfl, by decide, by
-      rw [Louvain.exists_firstPhase_gain_pos.2]; norm_num⟩
+open scoped Classical in
+/-- An individual move can improve the modularity at the end of the first phase of a later pass,
+where the nodes have self-loops: on a graph of seven nodes, the second pass puts all the communities
+of the first pass together, and nothing changes after it, but the modularity grows when one of these
+communities is put on its own again. -/
+theorem exists_pass_isolate_lt : ∃ (G : SimpleGraph (Fin 7)) (P₁ P₂ : Setoid (Fin 7)) (i : Fin 7),
+    Pass (ofSimpleGraph G) ⊥ P₁ ∧ Pass (ofSimpleGraph G) P₁ P₂ ∧ IsOutput (ofSimpleGraph G) P₂ ∧
+    modularity (ofSimpleGraph G) (Quotient.mk P₂) < modularity (ofSimpleGraph G)
+      (fun v => if P₁ v i then none else some (⟦v⟧ : Quotient P₂)) :=
+  Louvain.exists_pass_isolate_lt
 
 open scoped Classical in
 /-- The second phase keeps the modularity: a partition `d` of the network of the communities of `P`
@@ -203,13 +204,15 @@ theorem ring_output_lt {V : Type*} [Fintype V] {G : SimpleGraph V} {q : V → ZM
       modularity (ofSimpleGraph G) (Quotient.mk P) < 293 / 330 :=
   h.exists_isOutput_lt
 
-/-- Zachary's Karate Club: with the nodes in their order, a first pass partitions the `34` nodes
-into `6` communities, a second one, in some order, leaves `4`, a third one can change nothing, and
-the modularity of this output is `0.42` to two decimals. -/
+/-- Zachary's Karate Club: with the nodes considered in their order, the first
+pass finds `6` communities, for every breaking rule; the second one leaves `4`, for every order and
+breaking rule; the third one changes nothing; and the modularity of this output is `0.42` to two
+decimals. -/
 theorem karate_passes : ∃ P₁ P₂ : Setoid (Fin 34),
-    PassInOrder (ofSimpleGraph karateGraph) ⊥ ((List.finRange 34).map (Quotient.mk ⊥)) P₁ ∧
-    numCommunities P₁ = 6 ∧ Pass (ofSimpleGraph karateGraph) P₁ P₂ ∧ numCommunities P₂ = 4 ∧
-    (∀ P₃, Pass (ofSimpleGraph karateGraph) P₂ P₃ → P₃ = P₂) ∧
+    (∀ P, PassInOrder (ofSimpleGraph karateGraph) ⊥ ((List.finRange 34).map (Quotient.mk ⊥)) P ↔
+      P = P₁) ∧ numCommunities P₁ = 6 ∧
+    (∀ P, Pass (ofSimpleGraph karateGraph) P₁ P ↔ P = P₂) ∧ numCommunities P₂ = 4 ∧
+    (∀ P, Pass (ofSimpleGraph karateGraph) P₂ P ↔ P = P₂) ∧
     IsOutput (ofSimpleGraph karateGraph) P₂ ∧
     |modularity (ofSimpleGraph karateGraph) (Quotient.mk P₂) - 0.42| < 0.005 :=
   Louvain.karate_passes

@@ -8,10 +8,10 @@ The first pass of the algorithm finds the cliques of the ring, for every order o
 breaking rule and every choice of the nodes that the links between cliques are attached to.
 
 At every step each community lies in one clique, and each clique has at most one community of more
-than one node: a node that moves joins that community if there is one, since it has at least two
-links to it and at most one to any other community, or a single node of its clique, since the nodes
-of the neighbouring cliques that it is linked to have larger degrees than the nodes of its own
-clique without outside links. -/
+than one node. A node that moves joins the community of its clique with two nodes other than itself,
+if there is one, since it has at least two links to it and at most one to any other community.
+Otherwise it joins a single node of its clique, since the nodes of the neighbouring cliques that it
+is linked to have larger degrees than the nodes of its own clique without outside links. -/
 
 @[expose] public section
 

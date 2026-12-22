@@ -5,8 +5,8 @@ public import Louvain.Ring.SecondPass
 /-! # The ring of cliques: the outputs of the algorithm
 
 The groups of two consecutive cliques are the partitions of maximum modularity, and an output of the
-algorithm. Another order of the cliques in the second pass gives an output whose modularity is
-smaller, so the output depends on the order of the nodes. -/
+algorithm. In another order of the cliques, with some breaking rule, the second pass gives an output
+whose modularity is smaller. -/
 
 @[expose] public section
 
@@ -132,8 +132,8 @@ theorem exists_isOutput_isPairing (h : IsRingOfCliques G 30 5 q) :
   have h3 := h.secondPass (v := fun k : ℕ => v (0 + (k : ZMod 30))) (fun k _ => hv _) h2
   exact ⟨_, h3, (h.isStable_of_isPairing h3).isOutput h.pass_cliques ⟨σ, hσ, h2⟩⟩
 
-/-- In another order of the cliques, the second pass does not find the global maximum of the
-modularity, and the algorithm stops there (`claim:ring2`). -/
+/-- In some order of the cliques, with some breaking rule, the second pass misses the global maximum
+of the modularity, and the algorithm stops there (`claim:ring2`). -/
 theorem exists_isOutput_lt (h : IsRingOfCliques G 30 5 q) :
     ∃ P, Pass (ofSimpleGraph G) (Setoid.ker q) P ∧ IsOutput (ofSimpleGraph G) P ∧
       modularity (ofSimpleGraph G) (Quotient.mk P) < 293 / 330 := by

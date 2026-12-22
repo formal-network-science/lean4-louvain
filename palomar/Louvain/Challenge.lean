@@ -42,10 +42,11 @@ Louvain method.
   order; in another order it can miss the maximum (`ring_output_lt`).
 - The paper's "no individual move can improve the modularity" is about moves to a neighbouring
   community, as its Section 4 says, and `FirstPhase` ends with it. On networks without self-loops it
-  holds for all moves (`firstPhase_gain_nonpos`); with self-loops it fails for other moves, such as
-  the isolation of a node (`exists_firstPhase_gain_pos`).
-- The output depends on the order of the nodes (`output_depends_on_order`), and Figure 1 is what the
-  passes give on its network (`figure1`).
+  holds for all moves (`firstPhase_gain_nonpos`); after the first pass, where nodes have self-loops,
+  putting a node in a community of its own can improve the modularity (`exists_pass_isolate_lt`).
+- The output depends on the order of the nodes (`output_depends_on_order`). Figure 1 is what the
+  passes give on its network when the first one takes the nodes in the order of their numbers
+  (`figure1`).
 - Section 3: the passes on Zachary's Karate Club, with `6` and `4` communities, and the modularity
   `0.42` of Table 1. The network has the usual `78` links; Table 1 counts `77`. -/
 
@@ -304,12 +305,15 @@ the first phase, be it to a neighbouring community, to another one or to a commu
 theorem firstPhase_gain_nonpos {V : Type*} [Fintype V] {G : Network V} {σ : List V} {c : V → V}
     (h : FirstPhase G σ c) (loopless : ∀ i, G.weight i i = 0) (i l : V) : gain G c i l ≤ 0 := sorry
 
-/-- With self-loops, which the second phase creates, it can happen that a node of a community would
-leave it: there is a network of three nodes on which the first phase ends with all of them together,
-and putting one of them in a community of its own improves the modularity. -/
-theorem exists_firstPhase_gain_pos : ∃ (G : Network (Fin 3)) (σ : List (Fin 3))
-    (c : Fin 3 → Fin 3) (i l : Fin 3),
-    IsOrder σ ∧ FirstPhase G σ c ∧ (∀ j k, c j = c k) ∧ (∀ j, c j ≠ l) ∧ 0 < gain G c i l := sorry
+open scoped Classical in
+/-- An individual move can improve the modularity at the end of the first phase of a later pass,
+where the nodes have self-loops: on a graph of seven nodes, the second pass puts all the communities
+of the first pass together, and nothing changes after it, but the modularity grows when one of these
+communities is put on its own again. -/
+theorem exists_pass_isolate_lt : ∃ (G : SimpleGraph (Fin 7)) (P₁ P₂ : Setoid (Fin 7)) (i : Fin 7),
+    Pass (ofSimpleGraph G) ⊥ P₁ ∧ Pass (ofSimpleGraph G) P₁ P₂ ∧ IsOutput (ofSimpleGraph G) P₂ ∧
+    modularity (ofSimpleGraph G) (Quotient.mk P₂) < modularity (ofSimpleGraph G)
+      (fun v => if P₁ v i then none else some (⟦v⟧ : Quotient P₂)) := sorry
 
 open scoped Classical in
 /-- The second phase keeps the modularity: a partition `d` of the network of the communities of `P`
@@ -416,13 +420,15 @@ theorem ring_output_lt {V : Type*} [Fintype V] {G : SimpleGraph V} {q : V → ZM
     ∃ P, Pass (ofSimpleGraph G) (Setoid.ker q) P ∧ IsOutput (ofSimpleGraph G) P ∧
       modularity (ofSimpleGraph G) (Quotient.mk P) < 293 / 330 := sorry
 
-/-- Zachary's Karate Club: with the nodes in their order, a first pass partitions the `34` nodes
-into `6` communities, a second one, in some order, leaves `4`, a third one can change nothing, and
-the modularity of this output is `0.42` to two decimals. -/
+/-- Zachary's Karate Club: with the nodes considered in their order, the first
+pass finds `6` communities, for every breaking rule; the second one leaves `4`, for every order and
+breaking rule; the third one changes nothing; and the modularity of this output is `0.42` to two
+decimals. -/
 theorem karate_passes : ∃ P₁ P₂ : Setoid (Fin 34),
-    PassInOrder (ofSimpleGraph karateGraph) ⊥ ((List.finRange 34).map (Quotient.mk ⊥)) P₁ ∧
-    numCommunities P₁ = 6 ∧ Pass (ofSimpleGraph karateGraph) P₁ P₂ ∧ numCommunities P₂ = 4 ∧
-    (∀ P₃, Pass (ofSimpleGraph karateGraph) P₂ P₃ → P₃ = P₂) ∧
+    (∀ P, PassInOrder (ofSimpleGraph karateGraph) ⊥ ((List.finRange 34).map (Quotient.mk ⊥)) P ↔
+      P = P₁) ∧ numCommunities P₁ = 6 ∧
+    (∀ P, Pass (ofSimpleGraph karateGraph) P₁ P ↔ P = P₂) ∧ numCommunities P₂ = 4 ∧
+    (∀ P, Pass (ofSimpleGraph karateGraph) P₂ P ↔ P = P₂) ∧
     IsOutput (ofSimpleGraph karateGraph) P₂ ∧
     |modularity (ofSimpleGraph karateGraph) (Quotient.mk P₂) - 0.42| < 0.005 := sorry
 

@@ -41,7 +41,7 @@ theorem ofSimpleGraph_orderGraph :
 these are stable, the algorithm ends there. -/
 theorem orderGraph_hierarchy {q : Fin 6 → Fin 2} {σ : List (Fin 6)}
     (hσ : IsOrder σ)
-    (h : ∀ L ∈ runs orderBit ![3, 4, 2, 2, 3, 4] 18 (List.replicate 2 σ).flatten (List.range 6),
+    (h : ∀ L ∈ states orderBit ![3, 4, 2, 2, 3, 4] 18 (List.replicate 2 σ).flatten [List.range 6],
       isMax orderBit ![3, 4, 2, 2, 3, 4] 18 L = true ∧ ∀ i j, label L i = label L j ↔ q i = q j)
     (hq : IsStable (natNetwork orderBit orderBit_comm) (Setoid.ker q)) :
     (∀ H, IsHierarchy (ofSimpleGraph orderGraph) H →

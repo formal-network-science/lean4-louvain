@@ -61,6 +61,29 @@ def runs : List (Fin n) → List ℕ → List (List ℕ)
   | [], L => [L]
   | i :: σ, L => (next w k M L i).flatMap (runs σ)
 
+/-- The results of considering the nodes of a list one after the other, from any of the labellings
+of a list: the same results as those of `runs`, each once. -/
+def states : List (Fin n) → List (List ℕ) → List (List ℕ)
+  | [], S => S
+  | i :: σ, S => states σ (S.flatMap fun L => next w k M L i).dedup
+
+theorem mem_states {σ : List (Fin n)} {S : List (List ℕ)} {L L' : List ℕ} (hL : L ∈ S)
+    (h : L' ∈ runs w k M σ L) : L' ∈ states w k M σ S := by
+  induction σ generalizing S L with
+  | nil => rw [List.mem_singleton.1 h]; exact hL
+  | cons i σ ih =>
+    obtain ⟨L₁, h1, h2⟩ := List.mem_flatMap.1 h
+    exact ih (List.mem_dedup.2 (List.mem_flatMap.2 ⟨L, hL, h1⟩)) h2
+
+/-- A list of labellings that is closed under the steps of the first phase holds every result. -/
+theorem mem_of_closed {S : List (List ℕ)} (hS : ∀ L ∈ S, ∀ i, ∀ L' ∈ next w k M L i, L' ∈ S)
+    {σ : List (Fin n)} {L L' : List ℕ} (hL : L ∈ S) (h : L' ∈ runs w k M σ L) : L' ∈ S := by
+  induction σ generalizing L with
+  | nil => rw [List.mem_singleton.1 h]; exact hL
+  | cons i σ ih =>
+    obtain ⟨L₁, h1, h2⟩ := List.mem_flatMap.1 h
+    exact ih (hS L hL i L₁ h1) h2
+
 /-- The result of a list of nodes for one breaking rule: the last of the best communities. -/
 def runLast : List (Fin n) → List ℕ → Option (List ℕ)
   | [], L => some L
@@ -368,6 +391,23 @@ theorem FirstPhase.mem_runs (hk : ∀ i, k i = ∑ j, w i j) (hM : M = ∑ i, k 
     ∃ L ∈ runs w k M σ (List.range n), Fin.val ∘ c = label L := by
   simpa using h.mem_runs_sweeps hk hM hpos 1 (by simpa using hmax)
 
+/-- In every order and for every breaking rule, a result of the first phase is a local maximum that
+belongs to any list of labellings that holds the start and is closed under the steps. -/
+theorem FirstPhase.mem_of_closed (hk : ∀ i, k i = ∑ j, w i j) (hM : M = ∑ i, k i) (hpos : 0 < M)
+    {S : List (List ℕ)} (h0 : List.range n ∈ S)
+    (hS : ∀ L ∈ S, ∀ i, ∀ L' ∈ next w k M L i, L' ∈ S) {σ : List (Fin n)}
+    {c : Fin n → Fin n} (h : FirstPhase (natNetwork w hw) σ c) :
+    ∃ L ∈ S, isMax w k M L = true ∧ Fin.val ∘ c = label L := by
+  obtain ⟨t, hr, hm⟩ := h
+  have hr' : Run (natNetwork w hw) (List.replicate t σ).flatten (label (List.range n))
+      (Fin.val ∘ c) := by
+    rw [label_range]
+    exact hr.comp (f := (Fin.val : Fin n → ℕ)) Fin.val_injective
+  obtain ⟨L, hL, -, hcL⟩ := (run_natNetwork_iff hk hM hpos (by simp)).1 hr'
+  refine ⟨L, Compute.mem_of_closed w k M hS h0 hL, ?_, hcL⟩
+  rwa [← isLocalMax_natNetwork_iff (hw := hw) hk hM hpos, ← hcL,
+    isLocalMax_comp (f := (Fin.val : Fin n → ℕ)) Fin.val_injective]
+
 end FirstPhase
 
 section Passes
@@ -379,9 +419,11 @@ variable {w : Fin n → Fin n → ℕ} {hw : ∀ i j, w i j = w j i} {k : Fin n 
 /-- The first pass, when the first phase finds the communities of `q` for every breaking rule. -/
 theorem passInOrder_bot_iff (hk : ∀ i, k i = ∑ j, w i j) (hM : M = ∑ i, k i) (hpos : 0 < M)
     {σ : List (Fin n)} (hσ : ∀ i, i ∈ σ) {κ : Type*} {q : Fin n → κ} (t : ℕ)
-    (h : ∀ L ∈ runs w k M (List.replicate t σ).flatten (List.range n), isMax w k M L = true ∧
+    (h : ∀ L ∈ states w k M (List.replicate t σ).flatten [List.range n], isMax w k M L = true ∧
       ∀ i j, label L i = label L j ↔ q i = q j) {P : Setoid (Fin n)} :
     PassInOrder (natNetwork w hw) ⊥ (σ.map (Quotient.mk ⊥)) P ↔ P = Setoid.ker q := by
+  replace h := fun L (hL : L ∈ runs w k M (List.replicate t σ).flatten (List.range n)) =>
+    h L (mem_states w k M (List.mem_singleton_self _) hL)
   have key : ∀ c, FirstPhase (natNetwork w hw) σ c → Setoid.ker c = Setoid.ker q := by
     intro c hc
     obtain ⟨L, hL, hcL⟩ := hc.mem_runs_sweeps hk hM hpos t fun L hL => (h L hL).1
@@ -433,6 +475,38 @@ theorem isStable_of_isMax (hq : Surjective q)
   have he : ⇑e.symm ∘ id ∘ ⇑e.symm.symm = id := by ext C; simp
   rw [he] at h3
   exact h3
+
+theorem IsStable.pass_iff {V : Type*} [Fintype V] {G : Network V} {P P' : Setoid V}
+    (h : IsStable G P) : Pass G P P' ↔ P' = P := by
+  refine ⟨h.pass_eq, ?_⟩
+  rintro rfl
+  obtain ⟨Q, hQ⟩ := exists_pass G P'
+  exact h.pass_eq hQ ▸ hQ
+
+/-- The pass from the communities of `q`, for every order and breaking rule, when all the local
+maxima in a list `S` of labellings that is closed under the steps are the communities of `r`. -/
+theorem pass_iff_of_closed (hq : Surjective q)
+    (h : ∀ a b, w' a b = ∑ i with q i = a, ∑ j with q j = b, w i j) (hw' : ∀ a b, w' a b = w' b a)
+    (hk : ∀ a, k' a = ∑ b, w' a b) (hM : M' = ∑ a, k' a) (hpos : 0 < M') {κ : Type*}
+    {r : Fin n → κ} (S : List (List ℕ)) (h0 : List.range l ∈ S)
+    (hS : ∀ L ∈ S, ∀ a, ∀ L' ∈ next w' k' M' L a, L' ∈ S)
+    (hmax : ∀ L ∈ S, isMax w' k' M' L = true →
+      ∀ i j, label L (q i) = label L (q j) ↔ r i = r j) {P : Setoid (Fin n)} :
+    Pass (natNetwork w hw) (Setoid.ker q) P ↔ P = Setoid.ker r := by
+  classical
+  have key : ∀ P, Pass (natNetwork w hw) (Setoid.ker q) P → P = Setoid.ker r := by
+    intro P hP
+    obtain ⟨σ, c, -, hc, rfl⟩ := hP.firstPhase_of_isIso (isIso_aggregate_natNetwork
+      (hw' := hw') hq h)
+    obtain ⟨L, hL, hm, hcL⟩ := hc.mem_of_closed hk hM hpos h0 hS
+    refine Setoid.ext fun i j => ?_
+    change c (q i) = c (q j) ↔ r i = r j
+    rw [← hmax L hL hm, ← hcL]
+    exact Fin.val_injective.eq_iff.symm
+  refine ⟨key P, ?_⟩
+  rintro rfl
+  obtain ⟨Q, hQ⟩ := exists_pass (natNetwork w hw) (Setoid.ker q)
+  exact key Q hQ ▸ hQ
 
 end Passes
 

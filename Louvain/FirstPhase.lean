@@ -148,7 +148,7 @@ theorem exists_firstPhase (G : Network V) {σ : List V} (hσ : ∀ i, i ∈ σ) 
   obtain ⟨c, h⟩ := exists_run G (List.replicate (Fintype.card (V → V)) σ).flatten id
   exact ⟨c, _, h, isLocalMax_of_sweeps hσ le_rfl h⟩
 
-/-- On a network without self-loops, as the original network is, no individual move at all improves
+/-- On a network without self-loops, no individual move at all improves
 the modularity of a local maximum: neither to a community without neighbours of the node nor to a
 new community (`claim:phase1`). -/
 theorem IsLocalMax.gain_nonpos {c : V → ι} (hc : IsLocalMax G c) (loopless : ∀ i, G.weight i i = 0)

@@ -58,19 +58,10 @@ theorem ofSimpleGraph_figureGraph :
   ofSimpleGraph_graphOfLinks figureBit_comm (by decide +kernel)
 
 /-- Four sweeps from single nodes, for every breaking rule. -/
-theorem figure_runs₁ : ∀ L ∈ runs figureBit figureDegree 56
-      (List.replicate 4 (List.finRange 16)).flatten (List.range 16),
+theorem figure_runs₁ : ∀ L ∈ states figureBit figureDegree 56
+      (List.replicate 4 (List.finRange 16)).flatten [List.range 16],
     isMax figureBit figureDegree 56 L = true ∧
       ∀ i j, label L i = label L j ↔ figureFirst i = figureFirst j := by
-  decide +kernel
-
-/-- Three sweeps from the communities of the first pass, for every order and breaking rule. -/
-theorem figure_runs₂ : ∀ a b c d : Fin 4, [a, b, c, d].Nodup →
-    ∀ L ∈ runs figureWeight₁ ![20, 9, 20, 7] 56 (List.replicate 3 [a, b, c, d]).flatten
-        (List.range 4),
-      isMax figureWeight₁ ![20, 9, 20, 7] 56 L = true ∧
-        ∀ i j, label L (figureFirst i) = label L (figureFirst j) ↔
-          figureSecond i = figureSecond j := by
   decide +kernel
 
 theorem isStable_figureSecond :
@@ -78,26 +69,18 @@ theorem isStable_figureSecond :
   isStable_of_isMax figureSecond_surjective figureWeight₂_eq figureWeight₂_comm (k' := ![29, 27])
     (M' := 56) (by decide +kernel) (by decide +kernel) (by norm_num) (by decide +kernel)
 
+/-- The labellings that the first phase can reach in the second pass, in any order. -/
+def figureStates : List (List ℕ) :=
+  [[0, 1, 2, 3], [1, 1, 2, 3], [0, 0, 2, 3], [0, 1, 3, 3], [0, 1, 2, 2], [1, 1, 3, 3],
+    [1, 1, 2, 2], [0, 0, 3, 3], [0, 0, 2, 2]]
+
 /-- The second pass on the network of Figure 1. -/
-theorem figure_secondPass {P : Setoid (Fin 16)}
-    (h : Pass (natNetwork figureBit figureBit_comm) (Setoid.ker figureFirst) P) :
-    P = Setoid.ker figureSecond := by
-  classical
-  obtain ⟨σ, c, hσ, hc, rfl⟩ := h.firstPhase_of_isIso (isIso_aggregate_natNetwork
-    (hw' := figureWeight₁_comm) figureFirst_surjective figureWeight₁_eq)
-  have hlen : σ.length = 4 := by
-    rw [← List.toFinset_card_of_nodup hσ.1, show σ.toFinset = univ by ext i; simp [hσ.2 i]]
-    simp
-  obtain ⟨a, b, c', d, rfl⟩ : ∃ a b c d, σ = [a, b, c, d] := by
-    match σ, hlen with
-    | [a, b, c, d], _ => exact ⟨a, b, c, d, rfl⟩
-  have hruns := figure_runs₂ a b c' d hσ.1
-  obtain ⟨L, hL, hcL⟩ := hc.mem_runs_sweeps (k := ![20, 9, 20, 7]) (M := 56) (by decide +kernel)
-    (by decide +kernel) (by norm_num) 3 fun L hL => (hruns L hL).1
-  refine Setoid.ext fun i j => ?_
-  change c (figureFirst i) = c (figureFirst j) ↔ figureSecond i = figureSecond j
-  rw [← (hruns L hL).2, ← hcL]
-  exact Fin.val_injective.eq_iff.symm
+theorem figure_secondPass {P : Setoid (Fin 16)} :
+    Pass (natNetwork figureBit figureBit_comm) (Setoid.ker figureFirst) P ↔
+      P = Setoid.ker figureSecond :=
+  pass_iff_of_closed figureFirst_surjective figureWeight₁_eq figureWeight₁_comm
+    (k' := ![20, 9, 20, 7]) (M' := 56) (by decide +kernel) (by decide +kernel) (by norm_num)
+    figureStates (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
 open scoped Classical in
 /-- **Figure 1** (`fig:1`): with the nodes in the order of their numbers, the first pass finds the
@@ -117,14 +100,9 @@ theorem figure1 :
     ∀ P, Pass (ofSimpleGraph figureGraph) (Setoid.ker figureSecond) P ↔
       P = Setoid.ker figureSecond := by
   rw [ofSimpleGraph_figureGraph]
-  have iff : ∀ {P Q : Setoid (Fin 16)}, (∀ P', Pass (natNetwork figureBit figureBit_comm) P P' →
-      P' = Q) → ∀ P', Pass (natNetwork figureBit figureBit_comm) P P' ↔ P' = Q := by
-    intro P Q h P'
-    obtain ⟨R, hR⟩ := exists_pass (natNetwork figureBit figureBit_comm) P
-    exact ⟨h P', fun h' => by rwa [h', ← h R hR]⟩
   refine ⟨fun P => passInOrder_bot_iff figureDegree_eq (by decide +kernel) (by norm_num)
-    List.mem_finRange 4 figure_runs₁, fun i j => ?_, iff fun P => figure_secondPass,
-    fun i j => ?_, iff fun P => isStable_figureSecond.pass_eq⟩
+    List.mem_finRange 4 figure_runs₁, fun i j => ?_, fun P => figure_secondPass,
+    fun i j => ?_, fun P => isStable_figureSecond.pass_iff⟩
   · exact (isIso_aggregate_natNetwork (hw' := figureWeight₁_comm) figureFirst_surjective
       figureWeight₁_eq ⟦i⟧ ⟦j⟧).symm
   · exact (isIso_aggregate_natNetwork (hw' := figureWeight₂_comm) figureSecond_surjective

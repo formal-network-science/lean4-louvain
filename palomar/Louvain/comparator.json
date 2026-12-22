@@ -9,7 +9,7 @@
     "LouvainChallenge.firstPhase_stops",
     "LouvainChallenge.exists_firstPhase",
     "LouvainChallenge.firstPhase_gain_nonpos",
-    "LouvainChallenge.exists_firstPhase_gain_pos",
+    "LouvainChallenge.exists_pass_isolate_lt",
     "LouvainChallenge.modularity_aggregate",
     "LouvainChallenge.pass_cases",
     "LouvainChallenge.hierarchy_stops",
