@@ -1,6 +1,7 @@
 module
 
-public import Louvain.Compute
+public import Louvain.Karate.FirstPhase
+public import Louvain.Karate.Network
 
 /-! # Zachary's Karate Club
 
@@ -18,57 +19,6 @@ open Finset Function
 namespace Louvain
 
 open Compute
-
-/-- The links of the Karate Club, the nodes being numbered from `0`. -/
-def karateLinks : List (ℕ × ℕ) :=
-  [(0, 1), (0, 2), (0, 3), (0, 4), (0, 5), (0, 6), (0, 7), (0, 8), (0, 10), (0, 11), (0, 12),
-   (0, 13), (0, 17), (0, 19), (0, 21), (0, 31), (1, 2), (1, 3), (1, 7), (1, 13), (1, 17), (1, 19),
-   (1, 21), (1, 30), (2, 3), (2, 7), (2, 8), (2, 9), (2, 13), (2, 27), (2, 28), (2, 32), (3, 7),
-   (3, 12), (3, 13), (4, 6), (4, 10), (5, 6), (5, 10), (5, 16), (6, 16), (8, 30), (8, 32), (8, 33),
-   (9, 33), (13, 33), (14, 32), (14, 33), (15, 32), (15, 33), (18, 32), (18, 33), (19, 33),
-   (20, 32), (20, 33), (22, 32), (22, 33), (23, 25), (23, 27), (23, 29), (23, 32), (23, 33),
-   (24, 25), (24, 27), (24, 31), (25, 31), (26, 29), (26, 33), (27, 33), (28, 31), (28, 33),
-   (29, 32), (29, 33), (30, 32), (30, 33), (31, 32), (31, 33), (32, 33)]
-
-/-- The weights of the network: `1` for each link. -/
-def karateWeight (i j : Fin 34) : ℕ :=
-  if (i.val, j.val) ∈ karateLinks ∨ (j.val, i.val) ∈ karateLinks then 1 else 0
-
-/-- The links of each node, as the binary digits of a number: the digit `j` of the number of `i` is
-the weight of the link between `i` and `j`. -/
-def karateDigits : Fin 34 → ℕ :=
-  ![2150252030, 1076502669, 4697629579, 12423, 1089, 66625, 65585, 15, 13958643717, 8589934596, 49,
-    1, 9, 8589934607, 12884901888, 12884901888, 96, 3, 12884901888, 8589934595, 12884901888, 3,
-    12884901888, 13589544960, 2315255808, 2172649472, 9126805504, 8615100420, 10737418244,
-    12960399360, 12884902146, 13203668993, 12361974020, 8537301760]
-
-/-- The weights read from the binary digits, which the kernel computes with. -/
-def karateBit (i j : Fin 34) : ℕ := karateDigits i / 2 ^ j.val % 2
-
-theorem karateWeight_eq_bit : ∀ i j, karateWeight i j = karateBit i j := by decide +kernel
-
-theorem karateBit_comm : ∀ i j, karateBit i j = karateBit j i := by decide +kernel
-
-theorem karateWeight_comm (i j : Fin 34) : karateWeight i j = karateWeight j i := by
-  rw [karateWeight_eq_bit, karateWeight_eq_bit, karateBit_comm]
-
-/-- The network of the Karate Club. -/
-def karate : Network (Fin 34) := natNetwork karateWeight karateWeight_comm
-
-theorem karate_eq : karate = natNetwork karateBit karateBit_comm :=
-  Network.ext (funext fun i => funext fun j => congrArg Nat.cast (karateWeight_eq_bit i j))
-
-/-- The degrees of the nodes. -/
-def karateDegree : Fin 34 → ℕ :=
-  ![16, 9, 10, 6, 3, 4, 4, 4, 5, 2, 3, 1, 2, 5, 2, 2, 2, 2, 2, 3, 2, 2, 2, 5, 3, 3, 2, 4, 3, 4, 4, 6,
-    12, 17]
-
-theorem karateDegree_eq : ∀ i, karateDegree i = ∑ j, karateBit i j := by decide +kernel
-
-/-- The labels at the end of the first phase, on the network of the club. -/
-def karateLabels : List ℕ :=
-  [21, 21, 12, 12, 10, 16, 16, 12, 32, 12, 10, 21, 12, 12, 32, 32, 16, 21, 32, 21, 32, 21, 32, 25,
-    25, 25, 32, 25, 25, 32, 32, 25, 32, 32]
 
 /-- The communities of the first pass, numbered from `0` in the order of their labels. -/
 def karateFirst : Fin 34 → Fin 6 :=
@@ -107,15 +57,6 @@ theorem karateWeight₂_eq : ∀ a b, karateWeight₂ a b
     = ∑ i with karateSecond i = a, ∑ j with karateSecond j = b, karateBit i j := by
   decide +kernel
 
-/-- The first phase on the network of the club, in the order of the nodes: four sweeps, and the
-labels `karateLabels`. -/
-theorem firstPhase_karate : FirstPhase karate (List.finRange 34)
-    ![21, 21, 12, 12, 10, 16, 16, 12, 32, 12, 10, 21, 12, 12, 32, 32, 16, 21, 32, 21, 32, 21, 32, 25,
-      25, 25, 32, 25, 25, 32, 32, 25, 32, 32] := karate_eq ▸
-  firstPhase_of_mem_runs (k := karateDegree) (M := 156) (L := karateLabels) karateDegree_eq
-    (by decide +kernel) (by norm_num) 4 (mem_runs_of_runLast _ _ _ (by decide +kernel)) rfl
-    (by decide +kernel) (by decide +kernel)
-
 /-- The first phase on the network of the communities of the first pass: one sweep. -/
 theorem firstPhase_karate₁ : FirstPhase (natNetwork karateWeight₁ karateWeight₁_comm)
     (List.finRange 6) ![2, 3, 2, 3, 4, 5] :=
@@ -136,17 +77,14 @@ theorem numCommunities_ker {V : Type*} {n : ℕ} {q : V → Fin n} (hq : Surject
     numCommunities (Setoid.ker q) = n := by
   rw [numCommunities, Nat.card_congr (Setoid.quotientKerEquivOfSurjective q hq), Nat.card_fin]
 
-/-- **Zachary's Karate Club** (`claim:karate`): with the nodes considered in their order, the first
-pass finds `6` communities, the second one leaves `4`, a third one changes nothing, and the
-modularity of this output is `0.42` to two decimals. -/
-theorem karate_passes : ∃ P₁ P₂ : Setoid (Fin 34),
+private theorem karate_passes_aux : ∃ P₁ P₂ : Setoid (Fin 34),
     PassInOrder karate ⊥ ((List.finRange 34).map (Quotient.mk ⊥)) P₁ ∧ numCommunities P₁ = 6 ∧
     Pass karate P₁ P₂ ∧ numCommunities P₂ = 4 ∧ (∀ P₃, Pass karate P₂ P₃ → P₃ = P₂) ∧
     IsOutput karate P₂ ∧ |modularity karate (Quotient.mk P₂) - 0.42| < 0.005 := by
   classical
   have h₁ : PassInOrder karate ⊥ ((List.finRange 34).map (Quotient.mk ⊥))
       (Setoid.ker karateFirst) := by
-    have h := firstPhase_karate.passInOrder
+    have h := (karate_eq ▸ firstPhase_karate : FirstPhase karate _ _).passInOrder
     convert h using 1
     refine Setoid.ext ?_
     simp only [Setoid.ker_def]
@@ -193,5 +131,17 @@ theorem karate_passes : ∃ P₁ P₂ : Setoid (Fin 34),
       else 0) = 7592 := by decide +kernel
   rw [e₁, e₂, abs_lt]
   norm_num
+
+/-- **Zachary's Karate Club** (`claim:karate`): with the nodes considered in their order, the first
+pass finds `6` communities, the second one leaves `4`, a third one changes nothing, and the
+modularity of this output is `0.42` to two decimals. -/
+theorem karate_passes : ∃ P₁ P₂ : Setoid (Fin 34),
+    PassInOrder (ofSimpleGraph karateGraph) ⊥ ((List.finRange 34).map (Quotient.mk ⊥)) P₁ ∧
+    numCommunities P₁ = 6 ∧ Pass (ofSimpleGraph karateGraph) P₁ P₂ ∧ numCommunities P₂ = 4 ∧
+    (∀ P₃, Pass (ofSimpleGraph karateGraph) P₂ P₃ → P₃ = P₂) ∧
+    IsOutput (ofSimpleGraph karateGraph) P₂ ∧
+    |modularity (ofSimpleGraph karateGraph) (Quotient.mk P₂) - 0.42| < 0.005 := by
+  rw [ofSimpleGraph_karateGraph]
+  exact karate_passes_aux
 
 end Louvain

@@ -1,0 +1,34 @@
+{
+  "challenge_module": "Louvain.Challenge",
+  "solution_module": "Louvain.Solution",
+  "theorem_names": [
+    "LouvainChallenge.modularity_mem_Icc",
+    "LouvainChallenge.equation2",
+    "LouvainChallenge.removal_gain",
+    "LouvainChallenge.gain_eq_removal_add_insertion",
+    "LouvainChallenge.firstPhase_stops",
+    "LouvainChallenge.exists_firstPhase",
+    "LouvainChallenge.firstPhase_gain_nonpos",
+    "LouvainChallenge.exists_firstPhase_gain_pos",
+    "LouvainChallenge.modularity_aggregate",
+    "LouvainChallenge.pass_cases",
+    "LouvainChallenge.hierarchy_stops",
+    "LouvainChallenge.exists_isOutput",
+    "LouvainChallenge.output_merge_le",
+    "LouvainChallenge.pass_isLocalMax",
+    "LouvainChallenge.exists_ringOfCliques",
+    "LouvainChallenge.ring_firstPass",
+    "LouvainChallenge.ring_globalMax",
+    "LouvainChallenge.ring_secondPass",
+    "LouvainChallenge.ring_output",
+    "LouvainChallenge.ring_output_lt",
+    "LouvainChallenge.karate_passes"
+  ],
+  "definition_names": [],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "enable_nanoda": true
+}

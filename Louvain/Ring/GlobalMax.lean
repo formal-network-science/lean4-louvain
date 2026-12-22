@@ -91,7 +91,8 @@ theorem cut_preimage (h : IsRingOfCliques G 30 5 q) (T : Finset (ZMod 30)) :
 theorem degreeSum_preimage (h : IsRingOfCliques G 30 5 q) (T : Finset (ZMod 30)) :
     degreeSum G {v | q v ∈ T} = 22 * #T := by
   rw [degreeSum, ← sum_fiberwise_of_maps_to (t := T) (g := q) (fun v hv => (mem_filter.1 hv).2)]
-  have : ∀ a ∈ T, ∑ v ∈ ({v | q v ∈ T} : Finset V) with q v = a, (ofSimpleGraph G).degree v = 22 := by
+  have : ∀ a ∈ T,
+      ∑ v ∈ ({v | q v ∈ T} : Finset V) with q v = a, (ofSimpleGraph G).degree v = 22 := by
     intro a ha
     rw [← h.sum_degree_clique a]
     refine sum_congr ?_ fun _ _ => rfl
@@ -157,7 +158,8 @@ theorem community_bound (h : IsRingOfCliques G 30 5 q) {S : Finset V} (hS : S.No
     intro hu
     rw [hu, card_univ, ZMod.card] at h4
     exact h4 (by norm_num)
-  have step : ∀ s : ZMod 30, (∀ a ∈ T, a + s ∈ T) → (∀ b : ZMod 30, ∃ k : ℕ, b = k * s) → False := by
+  have step : ∀ s : ZMod 30, (∀ a ∈ T, a + s ∈ T) → (∀ b : ZMod 30, ∃ k : ℕ, b = k * s) →
+      False := by
     intro s hs hgen
     obtain ⟨a, ha⟩ := hT0
     refine hne (eq_univ_iff_forall.2 fun b => ?_)
@@ -183,11 +185,11 @@ theorem community_bound (h : IsRingOfCliques G 30 5 q) {S : Finset V} (hS : S.No
     obtain ⟨b, hb, hb'⟩ := hpred
     rw [sum_add_distrib] at hends
     have h5 : (1 : ℝ) ≤ ∑ a ∈ T, if a + 1 ∈ T then (0 : ℝ) else 1 := by
-      refine le_trans (by simp [ha']) (single_le_sum (f := fun a => if a + 1 ∈ T then (0 : ℝ) else 1)
-        (fun a _ => by split_ifs <;> norm_num) ha)
+      refine le_trans (by simp [ha']) (single_le_sum
+        (f := fun a => if a + 1 ∈ T then (0 : ℝ) else 1) (fun a _ => by split_ifs <;> norm_num) ha)
     have h6 : (1 : ℝ) ≤ ∑ a ∈ T, if a - 1 ∈ T then (0 : ℝ) else 1 := by
-      refine le_trans (by simp [hb']) (single_le_sum (f := fun a => if a - 1 ∈ T then (0 : ℝ) else 1)
-        (fun a _ => by split_ifs <;> norm_num) hb)
+      refine le_trans (by simp [hb']) (single_le_sum
+        (f := fun a => if a - 1 ∈ T then (0 : ℝ) else 1) (fun a _ => by split_ifs <;> norm_num) hb)
     linarith
   have hT1 : 1 ≤ #T := card_pos.2 hT0
   have hcases : #T = 1 ∨ #T = 2 ∨ #T = 3 := by omega
@@ -208,15 +210,20 @@ theorem community_bound (h : IsRingOfCliques G 30 5 q) {S : Finset V} (hS : S.No
     · exfalso
       have hx1 : ∀ x : ZMod 30, x + 1 ≠ x := by decide
       have hx2 : ∀ x : ZMod 30, x - 1 ≠ x := by decide
-      have e1 : a + 1 ∉ T := by rw [hTab]; simp only [mem_insert, mem_singleton, not_or]; exact ⟨hx1 a, Ne.symm hb1⟩
+      have e1 : a + 1 ∉ T := by
+        rw [hTab]; simp only [mem_insert, mem_singleton, not_or]
+        exact ⟨hx1 a, Ne.symm hb1⟩
       have e2 : a - 1 ∉ T := by
         rw [hTab]; simp only [mem_insert, mem_singleton, not_or]
         exact ⟨hx2 a, fun h' => ha1 (by rw [← h']; ring)⟩
-      have e3 : b + 1 ∉ T := by rw [hTab]; simp only [mem_insert, mem_singleton, not_or]; exact ⟨Ne.symm ha1, hx1 b⟩
+      have e3 : b + 1 ∉ T := by
+        rw [hTab]; simp only [mem_insert, mem_singleton, not_or]
+        exact ⟨Ne.symm ha1, hx1 b⟩
       have e4 : b - 1 ∉ T := by
         rw [hTab]; simp only [mem_insert, mem_singleton, not_or]
         exact ⟨fun h' => hb1 (by rw [← h']; ring), hx2 b⟩
-      have hsum : ∑ x ∈ T, ((if x + 1 ∈ T then 0 else 1) + (if x - 1 ∈ T then 0 else 1) : ℝ) = 4 := by
+      have hsum :
+          ∑ x ∈ T, ((if x + 1 ∈ T then 0 else 1) + (if x - 1 ∈ T then 0 else 1) : ℝ) = 4 := by
         have : ∀ x ∈ T, ((if x + 1 ∈ T then 0 else 1) + (if x - 1 ∈ T then 0 else 1) : ℝ) = 2 := by
           intro x hx
           rw [hTab, mem_insert, mem_singleton] at hx
@@ -339,8 +346,9 @@ theorem isPairing_of_modularity_eq (h : IsRingOfCliques G 30 5 q) {P : Setoid V}
       push_cast
       rw [← add_assoc]
       exact hodd k
-  have hcancel : ∀ x y : ZMod 30, 2 * ((x.val / 2 : ℕ) : ZMod 30) = 2 * ((y.val / 2 : ℕ) : ZMod 30) →
-      x.val / 2 = y.val / 2 := by decide +kernel
+  have hcancel : ∀ x y : ZMod 30,
+      2 * ((x.val / 2 : ℕ) : ZMod 30) = 2 * ((y.val / 2 : ℕ) : ZMod 30) →
+        x.val / 2 = y.val / 2 := by decide +kernel
   refine ⟨s, fun u v => ?_⟩
   have hPF : P u v ↔ F (q u) = F (q v) := by
     have hu : P u (r (q u)) := (hF _ _).2 (hself _)

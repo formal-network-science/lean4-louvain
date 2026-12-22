@@ -45,7 +45,8 @@ theorem Consider.eq_or_lt {c c' : V → ι} {i : V} (h : Consider G c i c') :
   | move j _ pos _ => exact .inr (by rw [gain] at pos; linarith)
   | stay _ => exact .inl rfl
 
-theorem Run.le {l : List V} {c c' : V → ι} (h : Run G l c c') : modularity G c ≤ modularity G c' := by
+theorem Run.le {l : List V} {c c' : V → ι} (h : Run G l c c') :
+    modularity G c ≤ modularity G c' := by
   induction h with
   | nil c => exact le_rfl
   | cons h _ ih =>
@@ -202,7 +203,8 @@ theorem IsLocalMax.gain_nonpos {c : V → ι} (hc : IsLocalMax G c) (loopless : 
         simp only [excess, sum_sub_distrib, ← sum_div, ← mul_sum, ← G.two_mul_totalWeight]
         rw [mul_div_assoc, div_self (by linarith : 2 * G.totalWeight ≠ 0), mul_one, Network.degree,
           sub_self]
-      have hsplit : ∑ j, (if j ≠ i then excess G i j else 0) = ∑ j, excess G i j - excess G i i := by
+      have hsplit :
+          ∑ j, (if j ≠ i then excess G i j else 0) = ∑ j, excess G i j - excess G i i := by
         rw [eq_sub_iff_add_eq, ← sum_erase_add _ _ (mem_univ i), ← sum_erase_add _ _ (mem_univ i)]
         simp only [ne_eq, not_true_eq_false, ite_false, add_zero]
         congr 1

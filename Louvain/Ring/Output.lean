@@ -48,8 +48,8 @@ theorem mergeOk_of_link : ∀ a b : Fin 30,
 theorem skip_merge_le (a b : Fin 30) (hab : ringWeight a b ≠ 0) (hne : skipLabel a ≠ skipLabel b) :
     modularity ringNetwork (mergeLabel a b) ≤ modularity ringNetwork skipLabel :=
   modularity_natNetwork_le (n := 30) (hw := ringWeight_comm) ringDegree ringTotal (by decide)
-    (of_decide_eq_true (((mergeOk_of_link a b).resolve_left fun h => hab (beq_iff_eq.1 h)).resolve_left
-      hne))
+    (of_decide_eq_true (((mergeOk_of_link a b).resolve_left
+      fun h => hab (beq_iff_eq.1 h)).resolve_left hne))
 
 theorem not_pairing_skip : ∀ s : Fin 30, ¬ ∀ a b : Fin 30,
     skipLabel a = skipLabel b ↔ (a - s).val / 2 = (b - s).val / 2 := by decide +kernel
@@ -127,7 +127,8 @@ theorem exists_isOutput_isPairing (h : IsRingOfCliques G 30 5 q) :
       change q (v _) = q u
       rw [hv]; simp
   obtain ⟨c, hc⟩ := exists_firstPhase (aggregate (ofSimpleGraph G) (Setoid.ker q)) hσ.2
-  have h2 : PassInOrder (ofSimpleGraph G) (Setoid.ker q) σ (Setoid.ker fun i => c ⟦i⟧) := ⟨c, hc, rfl⟩
+  have h2 : PassInOrder (ofSimpleGraph G) (Setoid.ker q) σ (Setoid.ker fun i => c ⟦i⟧) :=
+    ⟨c, hc, rfl⟩
   have h3 := h.secondPass (v := fun k : ℕ => v (0 + (k : ZMod 30))) (fun k _ => hv _) h2
   exact ⟨_, h3, (h.isStable_of_isPairing h3).isOutput h.pass_cliques ⟨σ, hσ, h2⟩⟩
 
@@ -170,7 +171,8 @@ theorem exists_isOutput_lt (h : IsRingOfCliques G 30 5 q) :
       rw [h0, Nat.cast_zero] at h5
       have h6 := (sum_eq_zero_iff_of_nonneg fun a _ => sum_nonneg fun b _ =>
         (ofSimpleGraph G).nonneg a b).1 h5 i (by simp)
-      have h7 := (sum_eq_zero_iff_of_nonneg fun b _ => (ofSimpleGraph G).nonneg i b).1 h6 j (by simp)
+      have h7 := (sum_eq_zero_iff_of_nonneg fun b _ => (ofSimpleGraph G).nonneg i b).1 h6 j
+        (by simp)
       exact hw.ne' h7
     exact skip_merge_le (q i) (q j) hne hij
   refine ⟨P, hpass, hstable.isOutput h.pass_cliques hpass, lt_of_le_of_ne (h.modularity_le P) ?_⟩
@@ -184,7 +186,8 @@ theorem exists_isOutput_lt (h : IsRingOfCliques G 30 5 q) :
 /-- The output of the algorithm depends on the order of the nodes (`claim:order`). -/
 theorem exists_isOutput_ne (h : IsRingOfCliques G 30 5 q) :
     ∃ P P', IsOutput (ofSimpleGraph G) P ∧ IsOutput (ofSimpleGraph G) P' ∧
-      modularity (ofSimpleGraph G) (Quotient.mk P') < modularity (ofSimpleGraph G) (Quotient.mk P) := by
+      modularity (ofSimpleGraph G) (Quotient.mk P')
+        < modularity (ofSimpleGraph G) (Quotient.mk P) := by
   obtain ⟨P, hP, hout⟩ := h.exists_isOutput_isPairing
   obtain ⟨P', -, hout', hlt⟩ := h.exists_isOutput_lt
   exact ⟨P, P', hout, hout', by rwa [h.modularity_of_isPairing hP]⟩

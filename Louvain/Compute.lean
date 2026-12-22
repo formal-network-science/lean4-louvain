@@ -9,7 +9,8 @@ public import Mathlib.Algebra.Order.Ring.Cast
 /-! # Computing the first phase
 
 The runs of the first phase on a network whose weights are natural numbers, by a computation that
-the kernel can carry out: all the results of considering a list of nodes, for every breaking rule. -/
+the kernel can carry out: all the results of considering a list of nodes, for every breaking
+rule. -/
 
 @[expose] public section
 
@@ -140,8 +141,10 @@ theorem modularity_natNetwork (hk : ∀ i, k i = ∑ j, w i j) (hM : M = ∑ i, 
 /-- The modularities of two partitions compare as natural numbers do. -/
 theorem modularity_natNetwork_le (hk : ∀ i, k i = ∑ j, w i j) (hM : M = ∑ i, k i) (hpos : 0 < M)
     {ι κ : Type*} [DecidableEq ι] [DecidableEq κ] {c : Fin n → ι} {d : Fin n → κ}
-    (h : M * (∑ i, ∑ j, if c i = c j then w i j else 0) + (∑ i, ∑ j, if d i = d j then k i * k j else 0)
-      ≤ M * (∑ i, ∑ j, if d i = d j then w i j else 0) + ∑ i, ∑ j, if c i = c j then k i * k j else 0) :
+    (h : M * (∑ i, ∑ j, if c i = c j then w i j else 0)
+        + (∑ i, ∑ j, if d i = d j then k i * k j else 0)
+      ≤ M * (∑ i, ∑ j, if d i = d j then w i j else 0)
+        + ∑ i, ∑ j, if c i = c j then k i * k j else 0) :
     modularity (natNetwork w hw) c ≤ modularity (natNetwork w hw) d := by
   rw [modularity_natNetwork hk hM hpos, modularity_natNetwork hk hM hpos]
   refine div_le_div_of_nonneg_right ?_ (by positivity)
@@ -151,7 +154,8 @@ theorem modularity_natNetwork_le (hk : ∀ i, k i = ∑ j, w i j) (hM : M = ∑ 
 
 theorem consider_natNetwork_iff (hk : ∀ i, k i = ∑ j, w i j) (hM : M = ∑ i, k i) (hpos : 0 < M)
     {L : List ℕ} (hL : L.length = n) {i : Fin n} {c : Fin n → ℕ} :
-    Consider (natNetwork w hw) (label L) i c ↔ ∃ L' ∈ next w k M L i, L'.length = n ∧ c = label L' := by
+    Consider (natNetwork w hw) (label L) i c ↔
+      ∃ L' ∈ next w k M L i, L'.length = n ∧ c = label L' := by
   classical
   have hle := gain_natNetwork_nonpos (hw := hw) hk hM hpos L i
   have hN : ∀ l, l ∈ labels w L i ↔ ∃ j, (natNetwork w hw).Neighbour i j ∧ label L j = l := by

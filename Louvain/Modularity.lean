@@ -31,19 +31,6 @@ theorem Network.totalWeight_nonneg : 0 ≤ G.totalWeight := by
   have h : 0 ≤ ∑ i, G.degree i := sum_nonneg fun i _ => G.degree_nonneg i
   linarith
 
-/-- `Σ_in`: the sum of the weights `A_ab` over the ordered pairs of nodes of the community `l`. Each
-link inside the community counts twice, once from each end. -/
-noncomputable def inWeight (c : V → ι) (l : ι) : ℝ := by
-  classical exact ∑ a, ∑ b, if c a = l ∧ c b = l then G.weight a b else 0
-
-/-- `Σ_tot`: the sum of the weights of the links attached to the nodes of the community `l`. -/
-noncomputable def totWeight (c : V → ι) (l : ι) : ℝ := by
-  classical exact ∑ a, if c a = l then G.degree a else 0
-
-/-- `k_{i,in}`: the sum of the weights of the links from `i` to the nodes of the community `l`. -/
-noncomputable def linkWeight (c : V → ι) (i : V) (l : ι) : ℝ := by
-  classical exact ∑ b, if c b = l then G.weight i b else 0
-
 theorem inWeight_eq [DecidableEq ι] (c : V → ι) (l : ι) :
     inWeight G c l = ∑ a with c a = l, ∑ b with c b = l, G.weight a b := by
   rw [inWeight, sum_filter]
@@ -105,7 +92,8 @@ theorem modularity_eq_pull (c : V → ι) (i : V) :
   have h2 : ∑ a, ∑ b, (if b = i then (if a ≠ i ∧ c a = c i then excess G i a else 0) else 0)
       = pull G c i (c i) := by
     simp [pull]
-  have h3 : ∑ a, ∑ b, (if a = i then (if b = i then excess G i i else 0) else 0) = excess G i i := by
+  have h3 :
+      ∑ a, ∑ b, (if a = i then (if b = i then excess G i i else 0) else 0) = excess G i i := by
     rw [sum_eq_single i (fun a _ ha => by simp [ha]) (by simp)]
     simp
   rw [h1, h2, h3]; ring

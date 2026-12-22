@@ -33,7 +33,8 @@ structure Invariant (q : V → ZMod 30) (c : V → ι) : Prop where
 
 theorem pull_eq (h : IsRingOfCliques G 30 5 q) (c : V → ι) (i : V) (l : ι) :
     pull (ofSimpleGraph G) c i l = ∑ j with j ≠ i ∧ c j = l, (ofSimpleGraph G).weight i j
-      - (ofSimpleGraph G).degree i * (∑ j with j ≠ i ∧ c j = l, (ofSimpleGraph G).degree j) / 660 := by
+      - (ofSimpleGraph G).degree i * (∑ j with j ≠ i ∧ c j = l, (ofSimpleGraph G).degree j)
+        / 660 := by
   rw [pull, ← sum_filter, mul_sum, sum_div, ← sum_sub_distrib]
   refine sum_congr rfl fun j _ => ?_
   rw [excess, h.totalWeight_eq]; norm_num
@@ -56,7 +57,8 @@ theorem le_pull (h : IsRingOfCliques G 30 5 q) {l : ι} (hl : ∀ x, x ≠ i →
   have h3 := h.four_le_degree i
   have h4 := h.degree_le_six i
   rw [h.pull_eq, h1]
-  have : (ofSimpleGraph G).degree i * ∑ j with j ≠ i ∧ c j = l, (ofSimpleGraph G).degree j ≤ 96 := by
+  have :
+      (ofSimpleGraph G).degree i * ∑ j with j ≠ i ∧ c j = l, (ofSimpleGraph G).degree j ≤ 96 := by
     nlinarith
   linarith
 

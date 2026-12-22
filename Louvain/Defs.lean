@@ -51,6 +51,19 @@ noncomputable def modularity (G : Network V) (c : V → ι) : ℝ :=
   1 / (2 * G.totalWeight) * ∑ i, ∑ j,
     (G.weight i j - G.degree i * G.degree j / (2 * G.totalWeight)) * if c i = c j then 1 else 0
 
+/-- `Σ_in`: the sum of the weights `A_ab` over the ordered pairs of nodes of the community `l`. Each
+link inside the community counts twice, once from each end. -/
+noncomputable def inWeight (G : Network V) (c : V → ι) (l : ι) : ℝ := by
+  classical exact ∑ a, ∑ b, if c a = l ∧ c b = l then G.weight a b else 0
+
+/-- `Σ_tot`: the sum of the weights of the links attached to the nodes of the community `l`. -/
+noncomputable def totWeight (G : Network V) (c : V → ι) (l : ι) : ℝ := by
+  classical exact ∑ a, if c a = l then G.degree a else 0
+
+/-- `k_{i,in}`: the sum of the weights of the links from `i` to the nodes of the community `l`. -/
+noncomputable def linkWeight (G : Network V) (c : V → ι) (i : V) (l : ι) : ℝ := by
+  classical exact ∑ b, if c b = l then G.weight i b else 0
+
 open scoped Classical in
 /-- The gain of modularity when the node `i` is removed from its community and placed in the
 community `l`, the other nodes staying where they are. -/
@@ -73,8 +86,8 @@ inductive Consider (G : Network V) (c : V → ι) (i : V) : (V → ι) → Prop
 /-- The nodes of a list are considered one after the other, from the partition `c` to `c'`. -/
 inductive Run (G : Network V) : List V → (V → ι) → (V → ι) → Prop
   | nil (c : V → ι) : Run G [] c c
-  | cons {i : V} {l : List V} {c c' c'' : V → ι} (head : Consider G c i c') (tail : Run G l c' c'') :
-      Run G (i :: l) c c''
+  | cons {i : V} {l : List V} {c c' c'' : V → ι} (head : Consider G c i c')
+      (tail : Run G l c' c'') : Run G (i :: l) c c''
 
 /-- No move of a node to the community of a neighbour improves the modularity. -/
 def IsLocalMax (G : Network V) (c : V → ι) : Prop :=
@@ -100,7 +113,8 @@ open scoped Classical in
 between two communities is the sum of the weights of the links between their nodes, and the links
 inside a community become its self-loop, which counts each of them twice, once from each end. -/
 noncomputable def aggregate (G : Network V) (P : Setoid V) : Network (Quotient P) where
-  weight C D := ∑ i, ∑ j, if (⟦i⟧ : Quotient P) = C ∧ (⟦j⟧ : Quotient P) = D then G.weight i j else 0
+  weight C D :=
+    ∑ i, ∑ j, if (⟦i⟧ : Quotient P) = C ∧ (⟦j⟧ : Quotient P) = D then G.weight i j else 0
   symm C D := by
     rw [sum_comm]
     exact sum_congr rfl fun i _ => sum_congr rfl fun j _ => by simp only [G.symm j i, and_comm]
@@ -160,6 +174,26 @@ def IsPairing (q : V → ZMod 30) (P : Setoid V) : Prop :=
   ∃ s : ZMod 30, ∀ u v, P u v ↔ (q u - s).val / 2 = (q v - s).val / 2
 
 end Ring
+
+section Karate
+
+/-- The links of the network of Zachary's Karate Club (W. W. Zachary, Journal of Anthropological
+Research 33, 1977), its `34` nodes being numbered from `0` in Zachary's order. -/
+def karateLinks : List (ℕ × ℕ) :=
+  [(0, 1), (0, 2), (0, 3), (0, 4), (0, 5), (0, 6), (0, 7), (0, 8), (0, 10), (0, 11), (0, 12),
+   (0, 13), (0, 17), (0, 19), (0, 21), (0, 31), (1, 2), (1, 3), (1, 7), (1, 13), (1, 17), (1, 19),
+   (1, 21), (1, 30), (2, 3), (2, 7), (2, 8), (2, 9), (2, 13), (2, 27), (2, 28), (2, 32), (3, 7),
+   (3, 12), (3, 13), (4, 6), (4, 10), (5, 6), (5, 10), (5, 16), (6, 16), (8, 30), (8, 32), (8, 33),
+   (9, 33), (13, 33), (14, 32), (14, 33), (15, 32), (15, 33), (18, 32), (18, 33), (19, 33),
+   (20, 32), (20, 33), (22, 32), (22, 33), (23, 25), (23, 27), (23, 29), (23, 32), (23, 33),
+   (24, 25), (24, 27), (24, 31), (25, 31), (26, 29), (26, 33), (27, 33), (28, 31), (28, 33),
+   (29, 32), (29, 33), (30, 32), (30, 33), (31, 32), (31, 33), (32, 33)]
+
+/-- The network of the Karate Club. -/
+def karateGraph : SimpleGraph (Fin 34) :=
+  SimpleGraph.fromRel fun i j => (i.val, j.val) ∈ karateLinks
+
+end Karate
 
 end Louvain
 
