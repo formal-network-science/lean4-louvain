@@ -1,0 +1,277 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "Blondel, Guillaume, Lambiotte, Lefebvre 2008: the Louvain method"
+  description: >-
+    A Lean 4 formalization of Blondel, Guillaume, Lambiotte and Lefebvre, "Fast unfolding of
+    communities in large networks" (J. Stat. Mech. P10008, 2008), which introduces the Louvain
+    method: nodes of a weighted network move one at a time to the neighbouring community that
+    increases the modularity most, until no move does; the communities become the nodes of a new
+    network; and the two phases are repeated until nothing changes.
+
+
+    Proved, for an algorithm that allows every way of breaking ties: the gain of modularity of a move, Eq. (2), and its
+    analogue for a removal; the first phase stops, at a local maximum of the modularity; the second
+    phase keeps the modularity; a pass that changes something gives fewer communities and a larger
+    modularity, and the passes stop; merging two communities of the output does not improve the
+    modularity; the output depends on the order of the nodes; and the communities and the weights of
+    Figure 1. On the ring of 30 cliques of 5 nodes, the first pass finds the cliques, the global
+    maximum of the modularity is 293/330, reached by the groups of 2 cliques only, and the second
+    pass finds it in the order of the ring and can miss it in another. On Zachary's Karate Club the
+    passes give 6 communities, then 4, then no change, with modularity 0.42.
+
+
+    The experiments and the running times of the paper are not formalized.
+  authors:
+    - "The-Anh Vu-Le"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "The-Anh Vu-Le"
+
+classification:
+  arxiv: ["physics.soc-ph", "cs.SI", "cs.DS", "math.CO"]
+  msc2020: ["05C82", "91D30", "68R10", "90C35", "90C59"]
+
+sources:
+  - title: "Fast unfolding of communities in large networks"
+    authors:
+      - "Vincent D. Blondel"
+      - "Jean-Loup Guillaume"
+      - "Renaud Lambiotte"
+      - "Etienne Lefebvre"
+    id: "doi:10.1088/1742-5468/2008/10/P10008"
+    type: "article"
+    location: "J. Stat. Mech. (2008) P10008; arXiv:0803.0476"
+    relationship: "formalizes"
+    author_endorsement: "not-contacted"
+  - title: "Size reduction of complex networks preserving modularity"
+    authors:
+      - "Alex Arenas"
+      - "Jordi Duch"
+      - "Alberto Fernández"
+      - "Sergio Gómez"
+    id: "doi:10.1088/1367-2630/9/6/176"
+    type: "article"
+    location: "New J. Phys. 9, 176 (2007); arXiv:physics/0702015"
+    relationship: "background"
+    note: >-
+      The network of the communities keeps the modularity; proved by the source's argument, the
+      sums regrouped by communities.
+  - title: "Resolution limit in community detection"
+    authors:
+      - "Santo Fortunato"
+      - "Marc Barthélemy"
+    id: "doi:10.1073/pnas.0605965104"
+    type: "article"
+    location: "Proc. Natl. Acad. Sci. USA 104, 36 (2007); arXiv:physics/0607100"
+    relationship: "background"
+    note: >-
+      The ring of 30 cliques of 5 nodes, for which the source compares the single cliques with the
+      groups of 2. The maximum over all partitions is proved by the formalization's own argument, a
+      bound on each community.
+
+related_formalizations:
+  - id: "https://github.com/andreswebs/meso"
+    relationship: "independent"
+    note: >-
+      A Lean 4 model of the Louvain and Leiden algorithms (directory verification/lean, 2026), for
+      the modularity and the constant Potts model: the aggregation keeps the quality, the loops end,
+      the guarantees of Leiden for the constant Potts model. It proves the gain of a move in closed
+      form for the directed modularity only, and does not treat the ring of cliques, Figure 1, the
+      Karate Club or the order of the nodes. Not consulted.
+  - id: "https://github.com/google-deepmind/formal-papers-2023"
+    relationship: "independent"
+    note: >-
+      Its file on arXiv:2311.05196 proves the range of the weighted modularity. Not consulted.
+
+status:
+  scope: >-
+    The mathematical claims that the paper makes about its algorithm are formalized and proved:
+    the range of the modularity, Eq. (2) and the gain of a removal, the end of the
+    first phase, the dependence on the order of the nodes, the second phase, the passes and the
+    hierarchy, the example of Figure 1, the ring of 30 cliques, the passes on Zachary's Karate Club,
+    and the local maxima at the intermediate levels. Not formalized: the experiments and the running
+    times, the variant with a threshold of footnote 5, and statements without precise content (a
+    probability that is very low, an influence that is not significant). The hardness of modularity
+    maximization and the general resolution limit are cited for context and are not formalized.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: []
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["claude-opus-5-6", "claude-haiku-5-5"]
+      framework: "Claude Code 2.1.354 (VS Code extension)"
+      tool_setup: >-
+        The formalize-math-paper skill (https://github.com/vltanh/formalize-math-paper), version
+        4.8.1: a main session that wrote the inventory, the statements, the proofs and the
+        documents, and sub-agents of the same model that checked the statements, the proofs, the report
+        and its account of the literature. The sub-agents that read web pages also used Claude Haiku
+        5.5.
+      cost:
+        wall_time: "1.09 h"
+        spend_usd: "not tracked"
+        hardware: "local machine"
+      prompting_notes: >-
+        The maintainer asked for the formalization of the paper with the formalize-math-paper skill.
+  spend_usd: "not tracked"
+  notes: >-
+    The maintainer chose the paper; Claude Code with Claude Opus 5.6 wrote the formalization and the
+    documents. No person has reviewed the proofs. See docs/Louvain/CREDITS.md in the repository at
+    the submitted commit.
+
+fidelity:
+  divergences: >-
+    Two statements have an order that the paper does not give: the second pass on the ring of cliques
+    finds the global maximum when the cliques are considered in the order of the ring
+    (ring_secondPass; ring_output_lt proves that it can miss it in another order), and the first
+    pass gives the communities of Figure 1 when the nodes are considered in the order of their
+    numbers (figure1). Readings: "no
+    individual move can improve the modularity" is about moves to a neighbouring community, as the
+    paper's Section 4 says (on networks without self-loops all moves are covered,
+    firstPhase_gain_nonpos; after the first pass, where nodes have self-loops, isolating one
+    can improve it, exists_pass_isolate_lt); the "maximum of modularity" at the end of the passes is a local one
+    (output_merge_le). Representations: a network is a symmetric matrix of nonnegative reals in which
+    a self-loop counts twice on the diagonal, as in Figure 1; the sum over the links inside a
+    community in Eq. (2) counts each link twice, which cancels; division by zero is zero, so a
+    network without links has modularity 0; the algorithm is a relation that allows every breaking
+    rule and takes the order of the nodes as a parameter; the levels of the hierarchy are partitions
+    of the original nodes. The network of the Karate Club has the usual 78 links, where Table 1
+    counts 77. The paper gives no formal proof; where it gives a reason, the proof follows it.
+
+review:
+  status: "agent-reviewed"
+  reviewers:
+    - "Claude Opus 5.6 sub-agent, first check: the statements against the published paper"
+    - "Claude Opus 5.6 sub-agent, second check: the statements, the proofs and the report's findings against the published paper"
+    - "Claude Opus 5.6 sub-agent: the report's account of the literature against the sources"
+  notes: >-
+    Independent agents checked the statements against the paper, looked for vacuous or misstated
+    theorems, recomputed the examples outside Lean, and checked the report's findings and its
+    literature. No person has reviewed the work.
+
+alignment:
+  namespace: "LouvainChallenge"
+  statements:
+    - source: "Section 1, the range of the modularity"
+      lean: "LouvainChallenge.modularity_mem_Icc"
+      module: "Louvain.Challenge"
+      status: "proved"
+      note: "the modularity lies between -1 and 1"
+    - source: "Eq. (2)"
+      lean: "LouvainChallenge.equation2"
+      module: "Louvain.Challenge"
+      status: "proved"
+      note: "the gain of modularity when an isolated node moves into a community"
+    - source: "Section 2, a removal"
+      lean: "LouvainChallenge.removal_gain"
+      module: "Louvain.Challenge"
+      status: "proved"
+      note: "the similar expression when a node is removed from its community"
+    - source: "Section 2, a move"
+      lean: "LouvainChallenge.gain_eq_removal_add_insertion"
+      module: "Louvain.Challenge"
+      status: "proved"
+      note: "a move is a removal followed by an insertion"
+    - source: "Section 2, the first phase stops"
+      lean: "LouvainChallenge.firstPhase_stops"
+      module: "Louvain.Challenge"
+      status: "proved"
+      note: "after some number of sweeps no move to a neighbouring community improves the modularity, for every breaking rule"
+    - source: "Section 2, the first phase"
+      lean: "LouvainChallenge.exists_firstPhase"
+      module: "Louvain.Challenge"
+      status: "proved"
+      note: "the first phase has a result for every order of the nodes"
+    - source: "Section 2, no individual move"
+      lean: "LouvainChallenge.firstPhase_gain_nonpos"
+      module: "Louvain.Challenge"
+      status: "proved"
+      note: "on a network without self-loops no move at all improves the modularity at the end of the first phase"
+    - source: "Section 2, no individual move, with self-loops"
+      lean: "LouvainChallenge.exists_pass_isolate_lt"
+      module: "Louvain.Challenge"
+      status: "proved"
+      note: "after the first pass, where nodes have self-loops, isolating one can improve the modularity"
+    - source: "Section 2, the second phase"
+      lean: "LouvainChallenge.modularity_aggregate"
+      module: "Louvain.Challenge"
+      status: "proved"
+      note: "a partition of the network of the communities has the modularity of the partition that it induces"
+    - source: "Section 2, a pass"
+      lean: "LouvainChallenge.pass_cases"
+      module: "Louvain.Challenge"
+      status: "proved"
+      note: "a pass changes nothing, or gives fewer communities and a larger modularity"
+    - source: "Section 2, the passes stop"
+      lean: "LouvainChallenge.hierarchy_stops"
+      module: "Louvain.Challenge"
+      status: "proved"
+      note: "the hierarchy is constant from the level N - 1 on, for N nodes"
+    - source: "Section 2, the output"
+      lean: "LouvainChallenge.exists_isOutput"
+      module: "Louvain.Challenge"
+      status: "proved"
+      note: "the algorithm has an output on every network"
+    - source: "Section 2, the maximum attained"
+      lean: "LouvainChallenge.output_merge_le"
+      module: "Louvain.Challenge"
+      status: "proved"
+      note: "merging two communities of the output does not improve the modularity"
+    - source: "Section 4, the intermediate partitions"
+      lean: "LouvainChallenge.pass_isLocalMax"
+      module: "Louvain.Challenge"
+      status: "proved"
+      note: "each level is a local maximum for the moves of the communities of the level before"
+    - source: "Section 2, the order of the nodes"
+      lean: "LouvainChallenge.output_depends_on_order"
+      module: "Louvain.Challenge"
+      status: "proved"
+      note: "a network and two orders of the first pass that lead to outputs of different modularity, whatever the breaking rule"
+    - source: "Figure 1"
+      lean: "LouvainChallenge.figure1"
+      module: "Louvain.Challenge"
+      status: "proved"
+      note: "the communities and the weights of the figure after each pass, with the nodes in the order of their numbers in the first"
+    - source: "Section 2, the ring of 30 cliques"
+      lean: "LouvainChallenge.exists_ringOfCliques"
+      module: "Louvain.Challenge"
+      status: "proved"
+      note: "the ring exists"
+    - source: "Section 2, the ring, first pass"
+      lean: "LouvainChallenge.ring_firstPass"
+      module: "Louvain.Challenge"
+      status: "proved"
+      note: "the first pass finds the cliques, for every order and breaking rule"
+    - source: "Section 2, the ring, the global maximum"
+      lean: "LouvainChallenge.ring_globalMax"
+      module: "Louvain.Challenge"
+      status: "proved"
+      note: "the maximum of the modularity is 293/330, reached by the groups of 2 cliques only"
+    - source: "Section 2, the ring, second pass"
+      lean: "LouvainChallenge.ring_secondPass"
+      module: "Louvain.Challenge"
+      status: "proved, with the order of the cliques"
+      note: "in the order of the ring, the second pass finds the global maximum for every breaking rule"
+    - source: "Section 2, the ring, final partition"
+      lean: "LouvainChallenge.ring_output"
+      module: "Louvain.Challenge"
+      status: "proved"
+      note: "some output combines the cliques into groups of 2"
+    - source: "Section 2, the ring, another order"
+      lean: "LouvainChallenge.ring_output_lt"
+      module: "Louvain.Challenge"
+      status: "proved"
+      note: "in some order, with some breaking rule, the output has a smaller modularity"
+    - source: "Section 3 and Table 1, the Karate Club"
+      lean: "LouvainChallenge.karate_passes"
+      module: "Louvain.Challenge"
+      status: "proved"
+      note: "6 communities, then 4, then no change, with modularity 0.42, whatever the breaking rule"
+
+acknowledgements: >-
+  Mathlib (finite sums, partitions as setoids, simple graphs). NetworkScience, the collection's root
+  library (https://github.com/formal-network-science/lean4-netsci): the multigraphs, whose degrees and
+  numbers of links agree with those of the weighted networks here.
