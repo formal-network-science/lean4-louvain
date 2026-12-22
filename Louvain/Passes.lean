@@ -196,6 +196,35 @@ theorem Pass.isLocalMax {P P' : Setoid V} (h : Pass G P P') {i j : V} (hij : ¬ 
   · exact modularity_congr G fun a b => Quotient.eq (r := Setoid.ker fun i : V => c ⟦i⟧)
 
 open scoped Classical in
+/-- Moving a community of `P` to another one, on the network of the communities, merges the two. -/
+theorem gain_aggregate_id (P : Setoid V) (i j : V) :
+    gain (aggregate G P) id (⟦i⟧ : Quotient P) ⟦j⟧
+      = modularity G (fun v => if P v i then (⟦j⟧ : Quotient P) else ⟦v⟧)
+        - modularity G (Quotient.mk P) := by
+  rw [gain, modularity_aggregate_id, modularity_aggregate]
+  congr 2
+  ext v
+  rw [update_mk]
+  rfl
+
+open scoped Classical in
+/-- A partition is stable when merging two linked communities does not improve the modularity. -/
+theorem isStable_of_merge_le {P : Setoid V}
+    (h : ∀ i j, ¬ P i j → 0 < G.weight i j →
+      modularity G (fun v => if P v i then (⟦j⟧ : Quotient P) else ⟦v⟧)
+        ≤ modularity G (Quotient.mk P)) : IsStable G P := by
+  intro C D hCD
+  have hex : ∃ i j, (⟦i⟧ : Quotient P) = C ∧ (⟦j⟧ : Quotient P) = D ∧ 0 < G.weight i j := by
+    by_contra hno
+    push Not at hno
+    refine absurd hCD.2 (not_lt.2 (sum_nonpos fun i _ => sum_nonpos fun j _ => ?_))
+    split_ifs with hij
+    exacts [hno i j hij.1 hij.2, le_rfl]
+  obtain ⟨i, j, rfl, rfl, hij⟩ := hex
+  have hP : ¬ P i j := fun h => hCD.1 (Quotient.sound (P.symm h))
+  simpa only [id, gain_aggregate_id, sub_nonpos] using h i j hP hij
+
+open scoped Classical in
 /-- The maximum that is attained when the passes stop (`claim:stop`) is a local one: putting two
 communities of the output together, linked or not, does not improve the modularity. -/
 theorem IsOutput.merge_le {P : Setoid V} (h : IsOutput G P) (i j : V) :
@@ -229,11 +258,7 @@ theorem IsOutput.merge_le {P : Setoid V} (h : IsOutput G P) (i j : V) :
     simp only [id] at h1 ⊢
     rw [h1, sub_zero]
     exact mul_nonpos_of_nonneg_of_nonpos (by positivity) h2
-  rw [gain, sub_nonpos, modularity_aggregate_id, modularity_aggregate] at hgain
-  convert hgain using 2
-  ext v
-  rw [update_mk]
-  rfl
+  rwa [gain_aggregate_id, sub_nonpos] at hgain
 
 /-- On the original network a pass is the first phase itself: starting from single nodes, the
 network of the communities is the original one, up to the names of the nodes. -/

@@ -215,6 +215,22 @@ theorem IsIso.firstPhase {e : V ≃ W} (h : IsIso G H e) {σ : List V} {c : V �
   ext w
   simp
 
+omit [Fintype W] in
+/-- The names of the communities: when `q` sends the nodes onto `W`, the network of the communities
+of `q` is a network on `W`, with the sums of the weights between the communities. -/
+theorem isIso_aggregate_ker [DecidableEq W] {q : V → W} (hq : Surjective q)
+    (hH : ∀ a b, H.weight a b = ∑ i with q i = a, ∑ j with q j = b, G.weight i j) :
+    IsIso (aggregate G (Setoid.ker q)) H (Setoid.quotientKerEquivOfSurjective q hq) := by
+  classical
+  intro C D
+  induction C using Quotient.ind with | _ i
+  induction D using Quotient.ind with | _ j
+  have hmk : ∀ a b : V, (⟦a⟧ : Quotient (Setoid.ker q)) = ⟦b⟧ ↔ q a = q b := fun a b => Quotient.eq
+  change H.weight (q i) (q j) = ∑ a, ∑ b, _
+  simp only [hH, hmk, sum_filter]
+  refine sum_congr rfl fun a _ => ?_
+  by_cases ha : q a = q i <;> simp [ha]
+
 end Rename
 
 end Louvain

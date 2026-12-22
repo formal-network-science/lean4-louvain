@@ -60,6 +60,19 @@ def runs : List (Fin n) → List ℕ → List (List ℕ)
   | [], L => [L]
   | i :: σ, L => (next w k M L i).flatMap (runs σ)
 
+/-- The result of a list of nodes for one breaking rule: the last of the best communities. -/
+def runLast : List (Fin n) → List ℕ → Option (List ℕ)
+  | [], L => some L
+  | i :: σ, L => (next w k M L i).getLast?.bind (runLast σ)
+
+theorem mem_runs_of_runLast {σ : List (Fin n)} {L L' : List ℕ}
+    (h : runLast w k M σ L = some L') : L' ∈ runs w k M σ L := by
+  induction σ generalizing L with
+  | nil => simpa [runLast, runs, eq_comm] using h
+  | cons i σ ih =>
+    obtain ⟨L₁, h1, h2⟩ := Option.bind_eq_some_iff.1 h
+    exact List.mem_flatMap.2 ⟨L₁, List.mem_of_getLast? h1, ih h2⟩
+
 /-- Whether no move to the community of a neighbour improves the modularity. -/
 def isMax (L : List ℕ) : Bool :=
   (List.finRange n).all fun i => (labels w L i).all fun l => le w k M L i l (label L i)
@@ -102,6 +115,39 @@ theorem gain_natNetwork_nonpos (hk : ∀ i, k i = ∑ j, w i j) (hM : M = ∑ i,
   push_cast
   rw [sub_le_sub_iff, ← mul_le_mul_iff_right₀ hMpos]
   constructor <;> intro h <;> field_simp at h ⊢ <;> linarith
+
+/-- The modularity as a quotient of integers. -/
+theorem modularity_natNetwork (hk : ∀ i, k i = ∑ j, w i j) (hM : M = ∑ i, k i) (hpos : 0 < M)
+    {ι : Type*} [DecidableEq ι] (c : Fin n → ι) : modularity (natNetwork w hw) c
+      = (M * ((∑ i, ∑ j, if c i = c j then w i j else 0 : ℕ) : ℝ)
+        - ((∑ i, ∑ j, if c i = c j then k i * k j else 0 : ℕ) : ℝ)) / M ^ 2 := by
+  have hdeg : ∀ i, (natNetwork w hw).degree i = k i := fun i => by
+    simp [Network.degree, natNetwork, hk]
+  have h2m : 2 * (natNetwork w hw).totalWeight = M := by
+    rw [Network.two_mul_totalWeight]; simp [hdeg, hM]
+  have hMpos : (0 : ℝ) < M := by exact_mod_cast hpos
+  rw [modularity, h2m, eq_div_iff (by positivity)]
+  push_cast
+  rw [mul_sum, mul_sum, sum_mul, ← sum_sub_distrib]
+  refine sum_congr rfl fun i _ => ?_
+  rw [mul_sum, mul_sum, sum_mul, ← sum_sub_distrib]
+  refine sum_congr rfl fun j _ => ?_
+  rw [hdeg, hdeg]
+  by_cases hc : c i = c j
+  · simp only [hc, ite_true, natNetwork]; field_simp
+  · simp [hc]
+
+/-- The modularities of two partitions compare as natural numbers do. -/
+theorem modularity_natNetwork_le (hk : ∀ i, k i = ∑ j, w i j) (hM : M = ∑ i, k i) (hpos : 0 < M)
+    {ι κ : Type*} [DecidableEq ι] [DecidableEq κ] {c : Fin n → ι} {d : Fin n → κ}
+    (h : M * (∑ i, ∑ j, if c i = c j then w i j else 0) + (∑ i, ∑ j, if d i = d j then k i * k j else 0)
+      ≤ M * (∑ i, ∑ j, if d i = d j then w i j else 0) + ∑ i, ∑ j, if c i = c j then k i * k j else 0) :
+    modularity (natNetwork w hw) c ≤ modularity (natNetwork w hw) d := by
+  rw [modularity_natNetwork hk hM hpos, modularity_natNetwork hk hM hpos]
+  refine div_le_div_of_nonneg_right ?_ (by positivity)
+  have h' := (Nat.cast_le (α := ℝ)).2 h
+  rw [Nat.cast_add, Nat.cast_add, Nat.cast_mul, Nat.cast_mul] at h'
+  linarith
 
 theorem consider_natNetwork_iff (hk : ∀ i, k i = ∑ j, w i j) (hM : M = ∑ i, k i) (hpos : 0 < M)
     {L : List ℕ} (hL : L.length = n) {i : Fin n} {c : Fin n → ℕ} :

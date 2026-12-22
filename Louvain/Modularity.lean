@@ -44,6 +44,19 @@ noncomputable def totWeight (c : V → ι) (l : ι) : ℝ := by
 noncomputable def linkWeight (c : V → ι) (i : V) (l : ι) : ℝ := by
   classical exact ∑ b, if c b = l then G.weight i b else 0
 
+theorem inWeight_eq [DecidableEq ι] (c : V → ι) (l : ι) :
+    inWeight G c l = ∑ a with c a = l, ∑ b with c b = l, G.weight a b := by
+  rw [inWeight, sum_filter]
+  refine sum_congr rfl fun a _ => ?_
+  by_cases ha : c a = l
+  · simp only [ha, true_and, ite_true, sum_filter]
+  · simp [ha]
+
+theorem totWeight_eq [DecidableEq ι] (c : V → ι) (l : ι) :
+    totWeight G c l = ∑ a with c a = l, G.degree a := by
+  rw [totWeight, sum_filter]
+  exact sum_congr rfl fun a _ => by congr
+
 /-- The term of the pair `i, j` in the modularity, `A_ij - k_i k_j / (2m)`. -/
 noncomputable def excess (i j : V) : ℝ :=
   G.weight i j - G.degree i * G.degree j / (2 * G.totalWeight)
@@ -170,6 +183,41 @@ theorem removal_gain [DecidableEq V] (c : V → ι) (i : V) (l : ι) (hl : ∀ j
     (fun j hj => by simpa [update_of_ne hj] using hl j) (by simpa using hl i)
   rw [gain_self] at h1
   linarith
+
+/-- The modularity as a sum over the communities: `Q = ∑_C [Σ_in/2m - (Σ_tot/2m)²]`. -/
+theorem modularity_eq_sum [Fintype ι] (c : V → ι) : modularity G c =
+    ∑ l, (inWeight G c l / (2 * G.totalWeight) - (totWeight G c l / (2 * G.totalWeight)) ^ 2) := by
+  classical
+  have key : ∀ f : V → V → ℝ, ∑ l, ∑ a, ∑ b, (if c a = l ∧ c b = l then f a b else 0)
+      = ∑ a, ∑ b, f a b * if c a = c b then 1 else 0 := by
+    intro f
+    rw [sum_comm]
+    refine sum_congr rfl fun a _ => ?_
+    rw [sum_comm]
+    refine sum_congr rfl fun b _ => ?_
+    rw [sum_eq_single (c a) (fun l _ hl => by simp [hl.symm]) (by simp)]
+    by_cases h : c a = c b
+    · simp [h]
+    · simp [h, Ne.symm h]
+  have h1 : ∀ l, inWeight G c l / (2 * G.totalWeight) - (totWeight G c l / (2 * G.totalWeight)) ^ 2
+      = 1 / (2 * G.totalWeight) * ∑ a, ∑ b, if c a = l ∧ c b = l then
+          G.weight a b - G.degree a * G.degree b / (2 * G.totalWeight) else 0 := by
+    intro l
+    have h2 : totWeight G c l ^ 2
+        = ∑ a, ∑ b, if c a = l ∧ c b = l then G.degree a * G.degree b else 0 := by
+      rw [totWeight, sq, sum_mul_sum]
+      refine sum_congr rfl fun a _ => sum_congr rfl fun b _ => ?_
+      by_cases ha : c a = l <;> by_cases hb : c b = l <;> simp [ha, hb]
+    have h3 : ∑ a, ∑ b, (if c a = l ∧ c b = l then
+          G.weight a b - G.degree a * G.degree b / (2 * G.totalWeight) else 0)
+        = inWeight G c l - totWeight G c l ^ 2 / (2 * G.totalWeight) := by
+      rw [h2, inWeight, sum_div, ← sum_sub_distrib]
+      refine sum_congr rfl fun a _ => ?_
+      rw [sum_div, ← sum_sub_distrib]
+      exact sum_congr rfl fun b _ => by split_ifs <;> simp
+    rw [h3]; ring
+  simp only [h1, ← mul_sum]
+  rw [key, modularity]
 
 /-- The modularity lies between `-1` and `1` (`claim:range`): the fraction of the weight inside the
 communities and its expected value both lie between `0` and `1`. -/
