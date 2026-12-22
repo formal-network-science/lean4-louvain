@@ -1,0 +1,47 @@
+name = "Louvain"
+version = "0.1.0"
+keywords = ["math", "network-science"]
+description = "A Lean 4 formalization of Blondel, Guillaume, Lambiotte, Lefebvre 2008, Fast unfolding of communities in large networks"
+defaultTargets = ["Louvain", "Palomar"]
+
+[leanOptions]
+pp.unicode.fun = true
+autoImplicit = false
+maxSynthPendingDepth = 3
+
+# The root of the collection: the shared library of network science.
+[[require]]
+name = "NetworkScience"
+git = "https://github.com/formal-network-science/lean4-netsci"
+rev = "ac8322235ac11cc6cc045a5c32536273ccbc33b8"
+
+# The hub of this paper: Community detection.
+[[require]]
+name = "NetSciCommunityDetection"
+git = "https://github.com/formal-network-science/lean4-netsci-community-detection"
+rev = "b7f0ef44effb525bab5de07cbf8169f0895d9a41"
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.37.0-rc1"
+
+# Every module of the project is in Louvain/, but its Challenge and its Solution, which are in
+# palomar/ (lean4-netsci, docs/CONVENTIONS.md, Sections 2 and 3). Lake fails on a glob whose
+# directory, or a root whose file, does not exist.
+
+# The paper's library, in the namespace Louvain: general mathematics in Louvain/Basic/, the
+# results the paper cites in Louvain/External/, the definitions of the Challenge in
+# Louvain/Defs.lean, and the paper's sections.
+[[lean_lib]]
+name = "Louvain"
+globs = ["Louvain.+"]
+
+# The paper's Challenge and Solution, the modules Louvain.Challenge and Louvain.Solution of
+# the source directory palomar/ (Comparator: palomar/Louvain/comparator.json). Declared last:
+# Lake gives a module to the last library whose patterns match it, and the glob above matches
+# these names when the paper's name is the root.
+[[lean_lib]]
+name = "Palomar"
+srcDir = "palomar"
+roots = ["Louvain.Challenge", "Louvain.Solution"]
