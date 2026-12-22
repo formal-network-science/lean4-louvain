@@ -1,12 +1,166 @@
 module
 
+public import Mathlib.Algebra.BigOperators.Ring.Finset
+public import Mathlib.Basic.Real.Basic
+public import Mathlib.Combinatorics.SimpleGraph.Basic
+public import Mathlib.Data.Fintype.Quotient
+public import Mathlib.Data.ZMod.Basic
+public import Mathlib.Order.Setoid.Basic
+
 /-! # The definitions of the Challenge
 
 The definitions that the Challenge states its theorems with, between the markers of
 `scripts/sync_challenge_defs.py`, which copies them word for word into the Challenge,
-`palomar/Louvain/Challenge.lean`
-(formalize-math-paper, `references/palomar.md`, Section 2).
+`palomar/Louvain/Challenge.lean`.
 
 This module imports exactly what the Challenge imports: Lean, Mathlib, and nothing from this
-project, from `NetworkScience` or from any other repository of the collection. The library proves
-that these definitions agree with those of `NetworkScience` that it uses. -/
+project, from `NetworkScience` or from any other repository of the collection. -/
+
+@[expose] public section
+
+-- BEGIN SHARED DEFINITIONS
+
+namespace Louvain
+
+open Finset
+
+/-- A weighted network on the nodes `V`: `weight i j` is `A_ij`, the weight of the link between `i`
+and `j`. A self-loop on `i` enters `A_ii` twice, once for each of its ends, so that the sum of the
+row of `i` is the weight of the link ends attached to `i`. -/
+@[ext]
+structure Network (V : Type*) where
+  /-- The weight `A_ij` of the link between `i` and `j`. -/
+  weight : V → V → ℝ
+  symm : ∀ i j, weight i j = weight j i
+  nonneg : ∀ i j, 0 ≤ weight i j
+
+section Modularity
+
+variable {V ι : Type*} [Fintype V]
+
+/-- `k_i = ∑_j A_ij`, the sum of the weights of the links attached to `i`. -/
+def Network.degree (G : Network V) (i : V) : ℝ := ∑ j, G.weight i j
+
+/-- `m = ½ ∑_ij A_ij`, the sum of the weights of all the links. -/
+noncomputable def Network.totalWeight (G : Network V) : ℝ := 1 / 2 * ∑ i, ∑ j, G.weight i j
+
+open scoped Classical in
+/-- The modularity of the partition that puts each node `i` in the community `c i`, Eq. (1):
+`Q = 1/(2m) ∑_ij [A_ij - k_i k_j / (2m)] δ(c_i, c_j)`. It is `0` on a network with no link. -/
+noncomputable def modularity (G : Network V) (c : V → ι) : ℝ :=
+  1 / (2 * G.totalWeight) * ∑ i, ∑ j,
+    (G.weight i j - G.degree i * G.degree j / (2 * G.totalWeight)) * if c i = c j then 1 else 0
+
+open scoped Classical in
+/-- The gain of modularity when the node `i` is removed from its community and placed in the
+community `l`, the other nodes staying where they are. -/
+noncomputable def gain (G : Network V) (c : V → ι) (i : V) (l : ι) : ℝ :=
+  modularity G (Function.update c i l) - modularity G c
+
+/-- The neighbours of `i`: the other nodes that a link joins to `i`. -/
+def Network.Neighbour (G : Network V) (i j : V) : Prop := j ≠ i ∧ 0 < G.weight i j
+
+open scoped Classical in
+/-- One step of the first phase: the node `i` is considered. It is placed in the community of a
+neighbour for which the gain is maximum if this gain is positive, whichever the breaking rule
+chooses in case of a tie; if no gain is positive, it stays in its community. -/
+inductive Consider (G : Network V) (c : V → ι) (i : V) : (V → ι) → Prop
+  | move (j : V) (neighbour : G.Neighbour i j) (pos : 0 < gain G c i (c j))
+      (max : ∀ j', G.Neighbour i j' → gain G c i (c j') ≤ gain G c i (c j)) :
+      Consider G c i (Function.update c i (c j))
+  | stay (nonpos : ∀ j, G.Neighbour i j → gain G c i (c j) ≤ 0) : Consider G c i c
+
+/-- The nodes of a list are considered one after the other, from the partition `c` to `c'`. -/
+inductive Run (G : Network V) : List V → (V → ι) → (V → ι) → Prop
+  | nil (c : V → ι) : Run G [] c c
+  | cons {i : V} {l : List V} {c c' c'' : V → ι} (head : Consider G c i c') (tail : Run G l c' c'') :
+      Run G (i :: l) c c''
+
+/-- No move of a node to the community of a neighbour improves the modularity. -/
+def IsLocalMax (G : Network V) (c : V → ι) : Prop :=
+  ∀ i j, G.Neighbour i j → gain G c i (c j) ≤ 0
+
+/-- An order of the nodes: a list of all of them, each once. -/
+def IsOrder (σ : List V) : Prop := σ.Nodup ∧ ∀ i, i ∈ σ
+
+/-- `c` is a result of the first phase: each node starts in a community of its own, all the nodes
+are considered in the order `σ`, again and again, and the phase stops when no move improves the
+modularity. -/
+def FirstPhase (G : Network V) (σ : List V) (c : V → V) : Prop :=
+  ∃ sweeps : ℕ, Run G (List.replicate sweeps σ).flatten id c ∧ IsLocalMax G c
+
+end Modularity
+
+section Passes
+
+variable {V : Type*} [Fintype V]
+
+open scoped Classical in
+/-- The second phase: the network whose nodes are the communities of the partition `P`. The weight
+between two communities is the sum of the weights of the links between their nodes, and the links
+inside a community become its self-loop, which counts each of them twice, once from each end. -/
+noncomputable def aggregate (G : Network V) (P : Setoid V) : Network (Quotient P) where
+  weight C D := ∑ i, ∑ j, if (⟦i⟧ : Quotient P) = C ∧ (⟦j⟧ : Quotient P) = D then G.weight i j else 0
+  symm C D := by
+    rw [sum_comm]
+    exact sum_congr rfl fun i _ => sum_congr rfl fun j _ => by simp only [G.symm j i, and_comm]
+  nonneg C D := sum_nonneg fun i _ => sum_nonneg fun j _ => by
+    split_ifs
+    exacts [G.nonneg i j, le_rfl]
+
+open scoped Classical in
+/-- One pass, from the partition `P` of the original network to `P'`: the first phase on the network
+of the communities of `P`, considered in the order `σ`, and `P'` puts together the nodes whose
+communities the first phase puts together. -/
+def PassInOrder (G : Network V) (P : Setoid V) (σ : List (Quotient P)) (P' : Setoid V) : Prop :=
+  ∃ c : Quotient P → Quotient P, FirstPhase (aggregate G P) σ c ∧ P' = Setoid.ker fun i => c ⟦i⟧
+
+/-- One pass, the communities being considered in some order. -/
+def Pass (G : Network V) (P P' : Setoid V) : Prop :=
+  ∃ σ : List (Quotient P), IsOrder σ ∧ PassInOrder G P σ P'
+
+/-- The hierarchy of the algorithm: at the bottom level each node is a community of its own, and
+each level comes from the one before by a pass. -/
+def IsHierarchy (G : Network V) (P : ℕ → Setoid V) : Prop :=
+  P 0 = ⊥ ∧ ∀ k, Pass G (P k) (P (k + 1))
+
+/-- `P` is an output of the algorithm: the passes are iterated from the partition into single nodes
+until one of them, at `P`, changes nothing. -/
+def IsOutput (G : Network V) (P : Setoid V) : Prop :=
+  ∃ H : ℕ → Setoid V, IsHierarchy G H ∧ ∃ k, H k = P ∧ H (k + 1) = P
+
+/-- The number of communities of a partition. -/
+noncomputable def numCommunities (P : Setoid V) : ℕ := Nat.card (Quotient P)
+
+end Passes
+
+section Ring
+
+variable {V : Type*}
+
+open scoped Classical in
+/-- A simple graph as a network whose links all have weight `1`. -/
+noncomputable def ofSimpleGraph (G : SimpleGraph V) : Network V where
+  weight i j := if G.Adj i j then 1 else 0
+  symm i j := by simp only [G.adj_comm]
+  nonneg i j := by split_ifs <;> norm_num
+
+/-- A ring of `n` cliques of `m` nodes: `q v` is the clique of the node `v`, exactly one link joins
+each clique to the next one, and there is no other link between cliques. Which nodes the links
+between cliques are attached to is left free. -/
+structure IsRingOfCliques (G : SimpleGraph V) (n m : ℕ) (q : V → ZMod n) : Prop where
+  card : ∀ a, Nat.card {v // q v = a} = m
+  clique : ∀ u v, q u = q v → u ≠ v → G.Adj u v
+  link : ∀ a, ∃! e : V × V, q e.1 = a ∧ q e.2 = a + 1 ∧ G.Adj e.1 e.2
+  noLink : ∀ u v, G.Adj u v → q u = q v ∨ q v = q u + 1 ∨ q u = q v + 1
+
+/-- The cliques of a ring of `30` cliques are combined into groups of two consecutive ones, from the
+clique `s` on. -/
+def IsPairing (q : V → ZMod 30) (P : Setoid V) : Prop :=
+  ∃ s : ZMod 30, ∀ u v, P u v ↔ (q u - s).val / 2 = (q v - s).val / 2
+
+end Ring
+
+end Louvain
+
+-- END SHARED DEFINITIONS
