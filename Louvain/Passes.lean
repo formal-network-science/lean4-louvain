@@ -260,26 +260,81 @@ theorem IsOutput.merge_le {P : Setoid V} (h : IsOutput G P) (i j : V) :
     exact mul_nonpos_of_nonneg_of_nonpos (by positivity) h2
   rwa [gain_aggregate_id, sub_nonpos] at hgain
 
+open scoped Classical in
+/-- The network of single nodes is the original one, up to the names of the nodes. -/
+theorem isIso_aggregate_bot (G : Network V) : IsIso (aggregate G ⊥) G (botEquiv V) := by
+  have hmk : ∀ a b : V, (⟦a⟧ : Quotient (⊥ : Setoid V)) = ⟦b⟧ ↔ a = b := fun a b => Quotient.eq
+  intro C D
+  induction C using Quotient.ind with | _ i
+  induction D using Quotient.ind with | _ j
+  change G.weight i j = ∑ a, ∑ b, _
+  simp only [hmk]
+  rw [sum_eq_single i (fun a _ ha => by simp [ha]) (by simp),
+    sum_eq_single j (fun b _ hb => by simp [hb]) (by simp)]
+  simp
+
 /-- On the original network a pass is the first phase itself: starting from single nodes, the
 network of the communities is the original one, up to the names of the nodes. -/
 theorem PassInOrder.firstPhase {P : Setoid V} {σ : List (Quotient (⊥ : Setoid V))}
     (h : PassInOrder G ⊥ σ P) :
     ∃ c, FirstPhase G (σ.map (botEquiv V)) c ∧ P = Setoid.ker c := by
   classical
-  have hmk : ∀ a b : V, (⟦a⟧ : Quotient (⊥ : Setoid V)) = ⟦b⟧ ↔ a = b := fun a b => Quotient.eq
-  have hiso : IsIso (aggregate G ⊥) G (botEquiv V) := by
-    intro C D
-    induction C using Quotient.ind with | _ i
-    induction D using Quotient.ind with | _ j
-    change G.weight i j = ∑ a, ∑ b, _
-    simp only [hmk]
-    rw [sum_eq_single i (fun a _ ha => by simp [ha]) (by simp),
-      sum_eq_single j (fun b _ hb => by simp [hb]) (by simp)]
-    simp
   obtain ⟨c, hc, rfl⟩ := h
-  refine ⟨_, hiso.firstPhase hc, Setoid.ext fun x y => ?_⟩
+  refine ⟨_, (isIso_aggregate_bot G).firstPhase hc, Setoid.ext fun x y => ?_⟩
   change c ⟦x⟧ = c ⟦y⟧ ↔ botEquiv V (c ⟦x⟧) = botEquiv V (c ⟦y⟧)
   exact (botEquiv V).injective.eq_iff.symm
+
+/-- A result of the first phase on the original network is a pass from the partition into single
+nodes, the nodes being considered in the same order. -/
+theorem FirstPhase.passInOrder {σ : List V} {c : V → V} (h : FirstPhase G σ c) :
+    PassInOrder G ⊥ (σ.map (Quotient.mk ⊥)) (Setoid.ker c) := by
+  classical
+  refine ⟨_, (isIso_aggregate_bot G).symm.firstPhase h, Setoid.ext fun x y => ?_⟩
+  change c x = c y ↔ (botEquiv V).symm (c x) = (botEquiv V).symm (c y)
+  exact (botEquiv V).symm.injective.eq_iff.symm
+
+open scoped Classical in
+/-- A result of the first phase on a network `H` that is, up to the names of the nodes, the network
+of the communities of `P` is a pass from `P`. -/
+theorem FirstPhase.pass_of_isIso {W : Type*} [Fintype W] {H : Network W} {P : Setoid V}
+    {e : Quotient P ≃ W} (he : IsIso (aggregate G P) H e) {σ : List W} (hσ : IsOrder σ) {c : W → W}
+    (h : FirstPhase H σ c) : Pass G P (Setoid.ker fun i => c (e ⟦i⟧)) := by
+  refine ⟨σ.map e.symm, ⟨hσ.1.map e.symm.injective, fun C => ?_⟩, _, he.symm.firstPhase h,
+    Setoid.ext fun x y => ?_⟩
+  · exact List.mem_map.2 ⟨e C, hσ.2 _, e.symm_apply_apply C⟩
+  · change c (e ⟦x⟧) = c (e ⟦y⟧) ↔ e.symm (c (e ⟦x⟧)) = e.symm (c (e ⟦y⟧))
+    exact e.symm.injective.eq_iff.symm
+
+open scoped Classical in
+/-- Communities of communities (`claim:hierarchy`): the communities that a labelling `c` of the
+communities of `P` puts together form the same network whether they are built from the network of
+the communities of `P` or from the original one. -/
+theorem isIso_aggregate_aggregate {P : Setoid V} {κ : Type*} [Finite κ] {c : Quotient P → κ}
+    (hc : Surjective c) :
+    ∃ e : Quotient (Setoid.ker c) ≃ Quotient (Setoid.ker fun i : V => c ⟦i⟧),
+      (∀ i : V, e ⟦⟦i⟧⟧ = ⟦i⟧) ∧
+        IsIso (aggregate (aggregate G P) (Setoid.ker c))
+          (aggregate G (Setoid.ker fun i : V => c ⟦i⟧)) e := by
+  have hq : Surjective fun i : V => c ⟦i⟧ := hc.comp Quotient.mk_surjective
+  let e := (Setoid.quotientKerEquivOfSurjective c hc).trans
+    (Setoid.quotientKerEquivOfSurjective _ hq).symm
+  have he : ∀ i : V, e ⟦⟦i⟧⟧ = ⟦i⟧ := fun i => by
+    rw [Equiv.trans_apply, Equiv.symm_apply_eq]; rfl
+  refine ⟨e, he, fun C D => ?_⟩
+  induction C using Quotient.ind with | _ C
+  induction C using Quotient.ind with | _ i
+  induction D using Quotient.ind with | _ D
+  induction D using Quotient.ind with | _ j
+  rw [he, he]
+  have h1 : ∀ a b : Quotient P, (⟦a⟧ : Quotient (Setoid.ker c)) = ⟦b⟧ ↔ c a = c b :=
+    fun a b => Quotient.eq
+  have h2 : ∀ a b : V, (⟦a⟧ : Quotient (Setoid.ker fun i : V => c ⟦i⟧)) = ⟦b⟧ ↔ c ⟦a⟧ = c ⟦b⟧ :=
+    fun a b => Quotient.eq
+  have h3 := sum_aggregate G P fun C D => if c C = c ⟦i⟧ ∧ c D = c ⟦j⟧ then 1 else 0
+  simp only [mul_ite, mul_one, mul_zero] at h3
+  change ∑ a, ∑ b, _ = ∑ C, ∑ D, _
+  simp only [h1, h2]
+  exact h3.symm
 
 /-- A hierarchy of two passes that ends at a stable partition gives an output of the algorithm. -/
 theorem IsStable.isOutput {P₁ P₂ : Setoid V} (h : IsStable G P₂) (h₁ : Pass G ⊥ P₁)
