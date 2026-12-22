@@ -3,6 +3,7 @@ module
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import Mathlib.Basic.Real.Basic
 public import Mathlib.Combinatorics.SimpleGraph.Basic
+public import Mathlib.Data.Fin.VecNotation
 public import Mathlib.Data.Fintype.Quotient
 public import Mathlib.Data.ZMod.Basic
 public import Mathlib.Order.Setoid.Basic
@@ -38,10 +39,13 @@ Louvain method.
   communities improves.
 - The ring of `30` cliques of `5` nodes: the first pass finds the cliques; the second pass finds the
   global maximum, groups of two cliques, when it follows the ring. The paper states this without an
-  order; `ring_output_lt` shows that the order matters.
-- The paper's "no individual move can improve the modularity" holds for the moves that the first
-  phase considers, and for all moves on networks without self-loops (`firstPhase_gain_nonpos`). It
-  fails for the isolation of a node when there are self-loops (`exists_firstPhase_gain_pos`).
+  order; in another order it can miss the maximum (`ring_output_lt`).
+- The paper's "no individual move can improve the modularity" is about moves to a neighbouring
+  community, as its Section 4 says, and `FirstPhase` ends with it. On networks without self-loops it
+  holds for all moves (`firstPhase_gain_nonpos`); with self-loops it fails for other moves, such as
+  the isolation of a node (`exists_firstPhase_gain_pos`).
+- The output depends on the order of the nodes (`output_depends_on_order`), and Figure 1 is what the
+  passes give on its network (`figure1`).
 - Section 3: the passes on Zachary's Karate Club, with `6` and `4` communities, and the modularity
   `0.42` of Table 1. The network has the usual `78` links; Table 1 counts `77`. -/
 
@@ -81,7 +85,8 @@ noncomputable def modularity (G : Network V) (c : V → ι) : ℝ :=
     (G.weight i j - G.degree i * G.degree j / (2 * G.totalWeight)) * if c i = c j then 1 else 0
 
 /-- `Σ_in`: the sum of the weights `A_ab` over the ordered pairs of nodes of the community `l`. Each
-link inside the community counts twice, once from each end. -/
+link inside the community counts twice, once from each end, as in the self-loops of Figure 1. In
+Eq. (2) `Σ_in` cancels, so that the equation also holds when each link counts once. -/
 noncomputable def inWeight (G : Network V) (c : V → ι) (l : ι) : ℝ := by
   classical exact ∑ a, ∑ b, if c a = l ∧ c b = l then G.weight a b else 0
 
@@ -144,12 +149,12 @@ inside a community become its self-loop, which counts each of them twice, once f
 noncomputable def aggregate (G : Network V) (P : Setoid V) : Network (Quotient P) where
   weight C D :=
     ∑ i, ∑ j, if (⟦i⟧ : Quotient P) = C ∧ (⟦j⟧ : Quotient P) = D then G.weight i j else 0
-  symm C D := by
-    rw [sum_comm]
-    exact sum_congr rfl fun i _ => sum_congr rfl fun j _ => by simp only [G.symm j i, and_comm]
+  symm C D := sum_comm.trans <| sum_congr rfl fun i _ => sum_congr rfl fun j _ =>
+    ite_congr (propext and_comm) (fun _ => G.symm j i) fun _ => rfl
   nonneg C D := sum_nonneg fun i _ => sum_nonneg fun j _ => by
-    split_ifs
-    exacts [G.nonneg i j, le_rfl]
+    by_cases h : (⟦i⟧ : Quotient P) = C ∧ (⟦j⟧ : Quotient P) = D
+    · exact (G.nonneg i j).trans_eq (ite_eq_left h).symm
+    · exact (ite_eq_right h).ge
 
 open scoped Classical in
 /-- One pass, from the partition `P` of the original network to `P'`: the first phase on the network
@@ -185,8 +190,11 @@ open scoped Classical in
 /-- A simple graph as a network whose links all have weight `1`. -/
 noncomputable def ofSimpleGraph (G : SimpleGraph V) : Network V where
   weight i j := if G.Adj i j then 1 else 0
-  symm i j := by simp only [G.adj_comm]
-  nonneg i j := by split_ifs <;> norm_num
+  symm i j := ite_congr (propext (G.adj_comm i j)) (fun _ => rfl) fun _ => rfl
+  nonneg i j := by
+    by_cases h : G.Adj i j
+    · exact zero_le_one.trans_eq (ite_eq_left h).symm
+    · exact (ite_eq_right h).ge
 
 /-- A ring of `n` cliques of `m` nodes: `q v` is the clique of the node `v`, exactly one link joins
 each clique to the next one, and there is no other link between cliques. Which nodes the links
@@ -204,7 +212,24 @@ def IsPairing (q : V → ZMod 30) (P : Setoid V) : Prop :=
 
 end Ring
 
-section Karate
+section Examples
+
+/-- The simple graph on the nodes `0, …, n - 1` whose links are the pairs of a list. -/
+def graphOfLinks (n : ℕ) (links : List (ℕ × ℕ)) : SimpleGraph (Fin n) :=
+  SimpleGraph.fromRel fun i j => (i.val, j.val) ∈ links
+
+/-- The network of Figure 1. -/
+def figureGraph : SimpleGraph (Fin 16) := graphOfLinks 16
+  [(0, 2), (0, 3), (0, 4), (0, 5), (1, 2), (1, 4), (1, 7), (2, 4), (2, 5), (2, 6), (3, 7), (4, 10),
+   (5, 7), (5, 11), (6, 7), (6, 11), (8, 9), (8, 10), (8, 11), (8, 14), (8, 15), (9, 12), (9, 14),
+   (10, 11), (10, 12), (10, 13), (10, 14), (11, 13)]
+
+/-- The communities after the first pass in Figure 1: green `0`, blue `1`, red `2` and light
+blue `3`. -/
+def figureFirst : Fin 16 → Fin 4 := ![0, 0, 0, 1, 0, 0, 1, 1, 2, 2, 2, 3, 2, 3, 2, 2]
+
+/-- The communities after the second pass in Figure 1: green `0` and light blue `1`. -/
+def figureSecond : Fin 16 → Fin 2 := ![0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]
 
 /-- The links of the network of Zachary's Karate Club (W. W. Zachary, Journal of Anthropological
 Research 33, 1977), its `34` nodes being numbered from `0` in Zachary's order. -/
@@ -219,10 +244,9 @@ def karateLinks : List (ℕ × ℕ) :=
    (29, 32), (29, 33), (30, 32), (30, 33), (31, 32), (31, 33), (32, 33)]
 
 /-- The network of the Karate Club. -/
-def karateGraph : SimpleGraph (Fin 34) :=
-  SimpleGraph.fromRel fun i j => (i.val, j.val) ∈ karateLinks
+def karateGraph : SimpleGraph (Fin 34) := graphOfLinks 34 karateLinks
 
-end Karate
+end Examples
 
 end Louvain
 
@@ -285,7 +309,7 @@ leave it: there is a network of three nodes on which the first phase ends with a
 and putting one of them in a community of its own improves the modularity. -/
 theorem exists_firstPhase_gain_pos : ∃ (G : Network (Fin 3)) (σ : List (Fin 3))
     (c : Fin 3 → Fin 3) (i l : Fin 3),
-    IsOrder σ ∧ FirstPhase G σ c ∧ (∀ j, c j ≠ l) ∧ 0 < gain G c i l := sorry
+    IsOrder σ ∧ FirstPhase G σ c ∧ (∀ j k, c j = c k) ∧ (∀ j, c j ≠ l) ∧ 0 < gain G c i l := sorry
 
 open scoped Classical in
 /-- The second phase keeps the modularity: a partition `d` of the network of the communities of `P`
@@ -323,6 +347,37 @@ theorem pass_isLocalMax {V : Type*} [Fintype V] {G : Network V} {P P' : Setoid V
     modularity G (fun v => if P v i then (⟦j⟧ : Quotient P') else ⟦v⟧)
       ≤ modularity G (Quotient.mk P') := sorry
 
+/-- The output of the algorithm depends on the order in which the nodes are considered: on some
+network, the first pass in the order `σ` leads to `P` and in the order `σ'` to `P'`, whatever the
+breaking rule and the orders of the later passes, and the modularities differ. -/
+theorem output_depends_on_order : ∃ (G : SimpleGraph (Fin 6)) (σ σ' : List (Fin 6))
+    (P P' : Setoid (Fin 6)), IsOrder σ ∧ IsOrder σ' ∧
+    (∀ H, IsHierarchy (ofSimpleGraph G) H →
+      PassInOrder (ofSimpleGraph G) ⊥ (σ.map (Quotient.mk ⊥)) (H 1) → ∀ k ≥ 1, H k = P) ∧
+    (∀ H, IsHierarchy (ofSimpleGraph G) H →
+      PassInOrder (ofSimpleGraph G) ⊥ (σ'.map (Quotient.mk ⊥)) (H 1) → ∀ k ≥ 1, H k = P') ∧
+    IsOutput (ofSimpleGraph G) P ∧ IsOutput (ofSimpleGraph G) P' ∧
+    modularity (ofSimpleGraph G) (Quotient.mk P)
+      < modularity (ofSimpleGraph G) (Quotient.mk P') := sorry
+
+open scoped Classical in
+/-- **Figure 1**: with the nodes in the order of their numbers, the first pass finds the
+`4` communities of the figure for every breaking rule, and the weights between them are those of the
+figure; the second pass finds its `2` communities for every order and breaking rule, with the
+weights of the figure; and a third pass changes nothing. -/
+theorem figure1 :
+    (∀ P, PassInOrder (ofSimpleGraph figureGraph) ⊥ ((List.finRange 16).map (Quotient.mk ⊥)) P ↔
+      P = Setoid.ker figureFirst) ∧
+    (∀ i j, (aggregate (ofSimpleGraph figureGraph) (Setoid.ker figureFirst)).weight ⟦i⟧ ⟦j⟧
+      = (![![14, 4, 1, 1], ![4, 4, 0, 1], ![1, 0, 16, 3], ![1, 1, 3, 2]] : Fin 4 → Fin 4 → ℕ)
+        (figureFirst i) (figureFirst j)) ∧
+    (∀ P, Pass (ofSimpleGraph figureGraph) (Setoid.ker figureFirst) P ↔
+      P = Setoid.ker figureSecond) ∧
+    (∀ i j, (aggregate (ofSimpleGraph figureGraph) (Setoid.ker figureSecond)).weight ⟦i⟧ ⟦j⟧
+      = (![![26, 3], ![3, 24]] : Fin 2 → Fin 2 → ℕ) (figureSecond i) (figureSecond j)) ∧
+    ∀ P, Pass (ofSimpleGraph figureGraph) (Setoid.ker figureSecond) P ↔
+      P = Setoid.ker figureSecond := sorry
+
 /-- There is a ring of `30` cliques of `5` nodes. -/
 theorem exists_ringOfCliques :
     ∃ (G : SimpleGraph (ZMod 30 × Fin 5)), IsRingOfCliques G 30 5 Prod.fst := sorry
@@ -354,16 +409,16 @@ them into groups of two. -/
 theorem ring_output {V : Type*} [Fintype V] {G : SimpleGraph V} {q : V → ZMod 30}
     (h : IsRingOfCliques G 30 5 q) : ∃ P, IsPairing q P ∧ IsOutput (ofSimpleGraph G) P := sorry
 
-/-- In some order of the cliques, the second pass on the ring misses the global maximum, and the
-algorithm stops there. So its output depends on the order of the nodes. -/
+/-- In some order of the cliques, with some breaking rule, the second pass on the ring misses the
+global maximum, and the algorithm stops there. -/
 theorem ring_output_lt {V : Type*} [Fintype V] {G : SimpleGraph V} {q : V → ZMod 30}
     (h : IsRingOfCliques G 30 5 q) :
     ∃ P, Pass (ofSimpleGraph G) (Setoid.ker q) P ∧ IsOutput (ofSimpleGraph G) P ∧
       modularity (ofSimpleGraph G) (Quotient.mk P) < 293 / 330 := sorry
 
 /-- Zachary's Karate Club: with the nodes in their order, a first pass partitions the `34` nodes
-into `6` communities, a second one leaves `4`, a third one can change nothing, and the modularity of
-this output is `0.42` to two decimals. -/
+into `6` communities, a second one, in some order, leaves `4`, a third one can change nothing, and
+the modularity of this output is `0.42` to two decimals. -/
 theorem karate_passes : ∃ P₁ P₂ : Setoid (Fin 34),
     PassInOrder (ofSimpleGraph karateGraph) ⊥ ((List.finRange 34).map (Quotient.mk ⊥)) P₁ ∧
     numCommunities P₁ = 6 ∧ Pass (ofSimpleGraph karateGraph) P₁ P₂ ∧ numCommunities P₂ = 4 ∧

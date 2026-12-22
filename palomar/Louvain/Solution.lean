@@ -1,7 +1,9 @@
 module
 
 public import Louvain.Bridge
+public import Louvain.Figure1
 public import Louvain.Karate
+public import Louvain.Order
 public import Louvain.Ring.Output
 public import Louvain.SelfLoops
 
@@ -77,9 +79,9 @@ leave it: there is a network of three nodes on which the first phase ends with a
 and putting one of them in a community of its own improves the modularity. -/
 theorem exists_firstPhase_gain_pos : ∃ (G : Network (Fin 3)) (σ : List (Fin 3))
     (c : Fin 3 → Fin 3) (i l : Fin 3),
-    IsOrder σ ∧ FirstPhase G σ c ∧ (∀ j, c j ≠ l) ∧ 0 < gain G c i l :=
+    IsOrder σ ∧ FirstPhase G σ c ∧ (∀ j k, c j = c k) ∧ (∀ j, c j ≠ l) ∧ 0 < gain G c i l :=
   ⟨loopNetwork, [0, 1, 2], fun _ => 2, 0, 0, by unfold IsOrder; decide,
-    Louvain.exists_firstPhase_gain_pos.1, by decide, by
+    Louvain.exists_firstPhase_gain_pos.1, fun _ _ => rfl, by decide, by
       rw [Louvain.exists_firstPhase_gain_pos.2]; norm_num⟩
 
 open scoped Classical in
@@ -124,6 +126,39 @@ theorem pass_isLocalMax {V : Type*} [Fintype V] {G : Network V} {P P' : Setoid V
       ≤ modularity G (Quotient.mk P') :=
   h.isLocalMax hij link
 
+/-- The output of the algorithm depends on the order in which the nodes are considered: on some
+network, the first pass in the order `σ` leads to `P` and in the order `σ'` to `P'`, whatever the
+breaking rule and the orders of the later passes, and the modularities differ. -/
+theorem output_depends_on_order : ∃ (G : SimpleGraph (Fin 6)) (σ σ' : List (Fin 6))
+    (P P' : Setoid (Fin 6)), IsOrder σ ∧ IsOrder σ' ∧
+    (∀ H, IsHierarchy (ofSimpleGraph G) H →
+      PassInOrder (ofSimpleGraph G) ⊥ (σ.map (Quotient.mk ⊥)) (H 1) → ∀ k ≥ 1, H k = P) ∧
+    (∀ H, IsHierarchy (ofSimpleGraph G) H →
+      PassInOrder (ofSimpleGraph G) ⊥ (σ'.map (Quotient.mk ⊥)) (H 1) → ∀ k ≥ 1, H k = P') ∧
+    IsOutput (ofSimpleGraph G) P ∧ IsOutput (ofSimpleGraph G) P' ∧
+    modularity (ofSimpleGraph G) (Quotient.mk P)
+      < modularity (ofSimpleGraph G) (Quotient.mk P') :=
+  Louvain.output_depends_on_order
+
+open scoped Classical in
+/-- **Figure 1**: with the nodes in the order of their numbers, the first pass finds the
+`4` communities of the figure for every breaking rule, and the weights between them are those of the
+figure; the second pass finds its `2` communities for every order and breaking rule, with the
+weights of the figure; and a third pass changes nothing. -/
+theorem figure1 :
+    (∀ P, PassInOrder (ofSimpleGraph figureGraph) ⊥ ((List.finRange 16).map (Quotient.mk ⊥)) P ↔
+      P = Setoid.ker figureFirst) ∧
+    (∀ i j, (aggregate (ofSimpleGraph figureGraph) (Setoid.ker figureFirst)).weight ⟦i⟧ ⟦j⟧
+      = (![![14, 4, 1, 1], ![4, 4, 0, 1], ![1, 0, 16, 3], ![1, 1, 3, 2]] : Fin 4 → Fin 4 → ℕ)
+        (figureFirst i) (figureFirst j)) ∧
+    (∀ P, Pass (ofSimpleGraph figureGraph) (Setoid.ker figureFirst) P ↔
+      P = Setoid.ker figureSecond) ∧
+    (∀ i j, (aggregate (ofSimpleGraph figureGraph) (Setoid.ker figureSecond)).weight ⟦i⟧ ⟦j⟧
+      = (![![26, 3], ![3, 24]] : Fin 2 → Fin 2 → ℕ) (figureSecond i) (figureSecond j)) ∧
+    ∀ P, Pass (ofSimpleGraph figureGraph) (Setoid.ker figureSecond) P ↔
+      P = Setoid.ker figureSecond :=
+  Louvain.figure1
+
 /-- There is a ring of `30` cliques of `5` nodes. -/
 theorem exists_ringOfCliques :
     ∃ (G : SimpleGraph (ZMod 30 × Fin 5)), IsRingOfCliques G 30 5 Prod.fst :=
@@ -160,8 +195,8 @@ theorem ring_output {V : Type*} [Fintype V] {G : SimpleGraph V} {q : V → ZMod 
     (h : IsRingOfCliques G 30 5 q) : ∃ P, IsPairing q P ∧ IsOutput (ofSimpleGraph G) P :=
   h.exists_isOutput_isPairing
 
-/-- In some order of the cliques, the second pass on the ring misses the global maximum, and the
-algorithm stops there. So its output depends on the order of the nodes. -/
+/-- In some order of the cliques, with some breaking rule, the second pass on the ring misses the
+global maximum, and the algorithm stops there. -/
 theorem ring_output_lt {V : Type*} [Fintype V] {G : SimpleGraph V} {q : V → ZMod 30}
     (h : IsRingOfCliques G 30 5 q) :
     ∃ P, Pass (ofSimpleGraph G) (Setoid.ker q) P ∧ IsOutput (ofSimpleGraph G) P ∧
@@ -169,8 +204,8 @@ theorem ring_output_lt {V : Type*} [Fintype V] {G : SimpleGraph V} {q : V → ZM
   h.exists_isOutput_lt
 
 /-- Zachary's Karate Club: with the nodes in their order, a first pass partitions the `34` nodes
-into `6` communities, a second one leaves `4`, a third one can change nothing, and the modularity of
-this output is `0.42` to two decimals. -/
+into `6` communities, a second one, in some order, leaves `4`, a third one can change nothing, and
+the modularity of this output is `0.42` to two decimals. -/
 theorem karate_passes : ∃ P₁ P₂ : Setoid (Fin 34),
     PassInOrder (ofSimpleGraph karateGraph) ⊥ ((List.finRange 34).map (Quotient.mk ⊥)) P₁ ∧
     numCommunities P₁ = 6 ∧ Pass (ofSimpleGraph karateGraph) P₁ P₂ ∧ numCommunities P₂ = 4 ∧

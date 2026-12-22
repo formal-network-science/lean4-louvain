@@ -1,0 +1,4 @@
+# label	±other	reason
+claim:ring3	+claim:aggregate	the paper says "are merged in the final partition" without an argument; that the pass after the merging changes nothing is computed on the network of the communities, with its modularity
+claim:ring3	+claim:phase1	a final partition exists because the first phase of each pass stops, which the paper leaves implicit here
+claim:decrease	+claim:aggregate	the Lean statement also says that a pass which changes something increases the modularity (Fig. 1); the modularity of the network of the communities is that of the partition it comes from

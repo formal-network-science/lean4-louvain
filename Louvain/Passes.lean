@@ -71,8 +71,8 @@ theorem update_mk {ι : Type*} {P : Setoid V} {_ : DecidableEq (Quotient P)} [De
   rw [update_apply]
   simp only [Quotient.eq]
 
-/-- What a pass does: nothing, or it puts communities of the level before together, with fewer
-communities (`claim:decrease`, `claim:hierarchy`) and a larger modularity. -/
+/-- What a pass in a given order does: nothing, or it puts communities of the level before together,
+with fewer communities and a larger modularity. -/
 theorem PassInOrder.cases {P P' : Setoid V} {σ : List (Quotient P)} (h : PassInOrder G P σ P') :
     P ≤ P' ∧ ((P' = P ∧ IsStable G P) ∨
       (numCommunities P' < numCommunities P ∧
@@ -111,6 +111,9 @@ theorem IsStable.pass_eq {P P' : Setoid V}
   rw [hP.run_eq hr]
   exact Setoid.ext fun x y => Quotient.eq
 
+/-- What a pass does, in whatever order: nothing, and then no pass from `P` changes anything, or it
+puts communities of `P` together, with fewer communities (`claim:decrease`) and a larger
+modularity. -/
 theorem Pass.cases {P P' : Setoid V} (h : Pass G P P') :
     P ≤ P' ∧ ((P' = P ∧ IsStable G P) ∨
       (numCommunities P' < numCommunities P ∧
@@ -304,6 +307,21 @@ theorem FirstPhase.pass_of_isIso {W : Type*} [Fintype W] {H : Network W} {P : Se
   · exact List.mem_map.2 ⟨e C, hσ.2 _, e.symm_apply_apply C⟩
   · change c (e ⟦x⟧) = c (e ⟦y⟧) ↔ e.symm (c (e ⟦x⟧)) = e.symm (c (e ⟦y⟧))
     exact e.symm.injective.eq_iff.symm
+
+open scoped Classical in
+/-- A pass from `P` is the first phase on any network `H` that is, up to the names of the nodes, the
+network of the communities of `P`. -/
+theorem Pass.firstPhase_of_isIso {W : Type*} [Fintype W] {H : Network W} {P P' : Setoid V}
+    {e : Quotient P ≃ W} (he : IsIso (aggregate G P) H e) (h : Pass G P P') :
+    ∃ (σ : List W) (c : W → W), IsOrder σ ∧ FirstPhase H σ c ∧
+      P' = Setoid.ker fun i => c (e ⟦i⟧) := by
+  obtain ⟨σ, hσ, c, hc, rfl⟩ := h
+  refine ⟨σ.map e, _, ⟨hσ.1.map e.injective, fun w => ?_⟩, he.firstPhase hc,
+    Setoid.ext fun x y => ?_⟩
+  · exact List.mem_map.2 ⟨e.symm w, hσ.2 _, e.apply_symm_apply w⟩
+  · change c ⟦x⟧ = c ⟦y⟧ ↔ e (c (e.symm (e ⟦x⟧))) = e (c (e.symm (e ⟦y⟧)))
+    rw [e.symm_apply_apply, e.symm_apply_apply]
+    exact e.injective.eq_iff.symm
 
 open scoped Classical in
 /-- Communities of communities (`claim:hierarchy`): the communities that a labelling `c` of the

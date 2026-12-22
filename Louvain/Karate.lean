@@ -64,42 +64,32 @@ theorem firstPhase_karate₁ : FirstPhase (natNetwork karateWeight₁ karateWeig
     (by decide +kernel) (by decide +kernel) (by norm_num) 1
     (mem_runs_of_runLast _ _ _ (by decide +kernel)) rfl (by decide +kernel) (by decide +kernel)
 
-/-- No move improves the modularity of the communities of the second pass. -/
-theorem isLocalMax_karate₂ :
-    IsLocalMax (natNetwork karateWeight₂ karateWeight₂_comm) (id : Fin 4 → Fin 4) := by
-  have h : IsLocalMax (natNetwork karateWeight₂ karateWeight₂_comm) (label (List.range 4)) :=
-    (isLocalMax_natNetwork_iff (k := ![16, 62, 24, 54]) (M := 156) (by decide +kernel)
-      (by decide +kernel) (by norm_num)).2 (by decide +kernel)
-  rw [label_range] at h
-  exact (isLocalMax_comp (f := (Fin.val : Fin 4 → ℕ)) Fin.val_injective (c := id)).1 h
-
 theorem numCommunities_ker {V : Type*} {n : ℕ} {q : V → Fin n} (hq : Surjective q) :
     numCommunities (Setoid.ker q) = n := by
   rw [numCommunities, Nat.card_congr (Setoid.quotientKerEquivOfSurjective q hq), Nat.card_fin]
 
-private theorem karate_passes_aux : ∃ P₁ P₂ : Setoid (Fin 34),
-    PassInOrder karate ⊥ ((List.finRange 34).map (Quotient.mk ⊥)) P₁ ∧ numCommunities P₁ = 6 ∧
-    Pass karate P₁ P₂ ∧ numCommunities P₂ = 4 ∧ (∀ P₃, Pass karate P₂ P₃ → P₃ = P₂) ∧
-    IsOutput karate P₂ ∧ |modularity karate (Quotient.mk P₂) - 0.42| < 0.005 := by
+/-- **Zachary's Karate Club** (`claim:karate`): with the nodes considered in their order, a first
+pass finds `6` communities; a second one, in some order of these, leaves `4`; a third one can change
+nothing; and the modularity of this output is `0.42` to two decimals. -/
+theorem karate_passes : ∃ P₁ P₂ : Setoid (Fin 34),
+    PassInOrder (ofSimpleGraph karateGraph) ⊥ ((List.finRange 34).map (Quotient.mk ⊥)) P₁ ∧
+    numCommunities P₁ = 6 ∧ Pass (ofSimpleGraph karateGraph) P₁ P₂ ∧ numCommunities P₂ = 4 ∧
+    (∀ P₃, Pass (ofSimpleGraph karateGraph) P₂ P₃ → P₃ = P₂) ∧
+    IsOutput (ofSimpleGraph karateGraph) P₂ ∧
+    |modularity (ofSimpleGraph karateGraph) (Quotient.mk P₂) - 0.42| < 0.005 := by
+  rw [ofSimpleGraph_karateGraph]
   classical
-  have h₁ : PassInOrder karate ⊥ ((List.finRange 34).map (Quotient.mk ⊥))
-      (Setoid.ker karateFirst) := by
-    have h := (karate_eq ▸ firstPhase_karate : FirstPhase karate _ _).passInOrder
+  have h₁ : PassInOrder (natNetwork karateBit karateBit_comm) ⊥
+      ((List.finRange 34).map (Quotient.mk ⊥)) (Setoid.ker karateFirst) := by
+    have h := firstPhase_karate.passInOrder
     convert h using 1
     refine Setoid.ext ?_
     simp only [Setoid.ker_def]
     decide +kernel
-  have iso₁ : IsIso (aggregate karate (Setoid.ker karateFirst))
-      (natNetwork karateWeight₁ karateWeight₁_comm) _ :=
-    isIso_aggregate_ker karateFirst_surjective fun a b => by
-      change ((karateWeight₁ a b : ℕ) : ℝ) = _
-      rw [karateWeight₁_eq, karate_eq]; push_cast; rfl
-  have iso₂ : IsIso (aggregate karate (Setoid.ker karateSecond))
-      (natNetwork karateWeight₂ karateWeight₂_comm) _ :=
-    isIso_aggregate_ker karateSecond_surjective fun a b => by
-      change ((karateWeight₂ a b : ℕ) : ℝ) = _
-      rw [karateWeight₂_eq, karate_eq]; push_cast; rfl
-  have h₂ : Pass karate (Setoid.ker karateFirst) (Setoid.ker karateSecond) := by
+  have iso₁ := isIso_aggregate_natNetwork (hw := karateBit_comm) (hw' := karateWeight₁_comm)
+    karateFirst_surjective karateWeight₁_eq
+  have h₂ : Pass (natNetwork karateBit karateBit_comm) (Setoid.ker karateFirst)
+      (Setoid.ker karateSecond) := by
     have h := firstPhase_karate₁.pass_of_isIso iso₁
       ⟨List.nodup_finRange 6, List.mem_finRange⟩
     convert h using 1
@@ -108,21 +98,18 @@ private theorem karate_passes_aux : ∃ P₁ P₂ : Setoid (Fin 34),
       (![2, 3, 2, 3, 4, 5] : Fin 6 → Fin 6) (karateFirst x) = ![2, 3, 2, 3, 4, 5] (karateFirst y)
     revert x y
     decide +kernel
-  have h₃ : IsStable karate (Setoid.ker karateSecond) := by
-    have h := iso₂.symm.isLocalMax (Equiv.injective (Equiv.symm
-      (Setoid.quotientKerEquivOfSurjective _ karateSecond_surjective))) isLocalMax_karate₂
-    have he : ⇑(Setoid.quotientKerEquivOfSurjective _ karateSecond_surjective).symm ∘ id ∘
-        ⇑(Setoid.quotientKerEquivOfSurjective _ karateSecond_surjective).symm.symm = id := by
-      ext C; simp
-    rw [he] at h
-    exact h
-  have h₁' : Pass karate ⊥ (Setoid.ker karateFirst) :=
+  have h₃ : IsStable (natNetwork karateBit karateBit_comm) (Setoid.ker karateSecond) :=
+    isStable_of_isMax karateSecond_surjective karateWeight₂_eq karateWeight₂_comm
+      (k' := ![16, 62, 24, 54]) (M' := 156) (by decide +kernel) (by decide +kernel) (by norm_num)
+      (by decide +kernel)
+  have h₁' : Pass (natNetwork karateBit karateBit_comm) ⊥ (Setoid.ker karateFirst) :=
     ⟨_, ⟨(List.nodup_finRange 34).map (botEquiv _).symm.injective, fun C => by
       induction C using Quotient.ind with | _ i
       exact List.mem_map_of_mem (List.mem_finRange i)⟩, h₁⟩
   refine ⟨_, _, h₁, numCommunities_ker karateFirst_surjective, h₂,
     numCommunities_ker karateSecond_surjective, fun _ => h₃.pass_eq, h₃.isOutput h₁' h₂, ?_⟩
-  rw [modularity_congr karate (d := karateSecond) fun i j => Quotient.eq, karate_eq,
+  rw [modularity_congr (natNetwork karateBit karateBit_comm) (d := karateSecond)
+      fun i j => Quotient.eq,
     modularity_natNetwork (k := karateDegree) (M := 156) karateDegree_eq (by decide +kernel)
       (by norm_num)]
   have e₁ : (∑ i, ∑ j, if karateSecond i = karateSecond j then karateBit i j else 0) = 114 := by
@@ -131,17 +118,5 @@ private theorem karate_passes_aux : ∃ P₁ P₂ : Setoid (Fin 34),
       else 0) = 7592 := by decide +kernel
   rw [e₁, e₂, abs_lt]
   norm_num
-
-/-- **Zachary's Karate Club** (`claim:karate`): with the nodes considered in their order, the first
-pass finds `6` communities, the second one leaves `4`, a third one changes nothing, and the
-modularity of this output is `0.42` to two decimals. -/
-theorem karate_passes : ∃ P₁ P₂ : Setoid (Fin 34),
-    PassInOrder (ofSimpleGraph karateGraph) ⊥ ((List.finRange 34).map (Quotient.mk ⊥)) P₁ ∧
-    numCommunities P₁ = 6 ∧ Pass (ofSimpleGraph karateGraph) P₁ P₂ ∧ numCommunities P₂ = 4 ∧
-    (∀ P₃, Pass (ofSimpleGraph karateGraph) P₂ P₃ → P₃ = P₂) ∧
-    IsOutput (ofSimpleGraph karateGraph) P₂ ∧
-    |modularity (ofSimpleGraph karateGraph) (Quotient.mk P₂) - 0.42| < 0.005 := by
-  rw [ofSimpleGraph_karateGraph]
-  exact karate_passes_aux
 
 end Louvain

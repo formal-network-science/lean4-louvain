@@ -16,6 +16,8 @@
     "LouvainChallenge.exists_isOutput",
     "LouvainChallenge.output_merge_le",
     "LouvainChallenge.pass_isLocalMax",
+    "LouvainChallenge.output_depends_on_order",
+    "LouvainChallenge.figure1",
     "LouvainChallenge.exists_ringOfCliques",
     "LouvainChallenge.ring_firstPass",
     "LouvainChallenge.ring_globalMax",

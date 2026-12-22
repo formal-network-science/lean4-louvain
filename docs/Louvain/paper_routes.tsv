@@ -1,0 +1,30 @@
+# label	environment	proved	cited statements
+# Blondel, Guillaume, Lambiotte, Lefebvre 2008 has no theorem environment and no proof: Eq. (2) and
+# every claim are stated in running text, so every row is written by hand from the published text
+# (J. Stat. Mech. P10008). Eq. (2) is eq:2; a claim in prose gets a name. "proved" is 1 when the
+# paper gives an argument, 0 when it asserts the claim. "cited" lists the earlier claims that the
+# argument uses.
+#
+# Section 1.
+claim:range	claim	0	
+# Section 2: the first phase.
+claim:phase1	claim	0	
+claim:order	claim	0	
+eq:2	equation	0	
+claim:removal	claim	0	
+# Section 2: the second phase and the passes. The number of communities decreases, and communities
+# of communities are built, "by construction" of the passes.
+claim:aggregate	claim	0	
+claim:decrease	claim	1	
+claim:hierarchy	claim	1	
+claim:stop	claim	0	
+fig:1	figure	0	
+# Section 2: the ring of 30 cliques. The cliques, merged in the final partition, are distinct after
+# the first pass: this follows from the two claims before.
+claim:ring1	claim	0	
+claim:ring2	claim	0	
+claim:ring3	claim	1	claim:ring1,claim:ring2
+# Section 3 and Table 1.
+claim:karate	claim	0	
+# Section 4.
+claim:levels	claim	0	

@@ -183,15 +183,6 @@ theorem exists_isOutput_lt (h : IsRingOfCliques G 30 5 q) :
   obtain ⟨w, rfl⟩ := h.surjective b
   exact hs u w
 
-/-- The output of the algorithm depends on the order of the nodes (`claim:order`). -/
-theorem exists_isOutput_ne (h : IsRingOfCliques G 30 5 q) :
-    ∃ P P', IsOutput (ofSimpleGraph G) P ∧ IsOutput (ofSimpleGraph G) P' ∧
-      modularity (ofSimpleGraph G) (Quotient.mk P')
-        < modularity (ofSimpleGraph G) (Quotient.mk P) := by
-  obtain ⟨P, hP, hout⟩ := h.exists_isOutput_isPairing
-  obtain ⟨P', -, hout', hlt⟩ := h.exists_isOutput_lt
-  exact ⟨P, P', hout, hout', by rwa [h.modularity_of_isPairing hP]⟩
-
 end IsRingOfCliques
 
 /-- A ring of `30` cliques of `5` nodes: the node `0` of each clique is linked to the node `1` of

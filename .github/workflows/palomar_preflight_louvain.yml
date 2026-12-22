@@ -1,0 +1,24 @@
+name: Palomar preflight (Louvain)
+
+# Runs Palomar's complete mechanical verification of the submission of Blondel et al. 2008 on this commit,
+# as the registry does after a submission, and publishes its report as an artifact. The verifier
+# fetches the repository anonymously, so the repository must be public. A run can take hours, so it
+# only runs on demand. `options` names the paper's Comparator configuration and metadata, in
+# palomar/Louvain/. `uses` and `pipeline_commit` pin the same PalomarSubmission commit.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  palomar-preflight:
+    uses: PalomarRegistry/PalomarSubmission/.github/workflows/submission.yml@c18d9ea8e9c24a9e334bc0e6c0900b241162ea92
+    with:
+      repository: ${{ github.repository }}
+      commit: ${{ github.sha }}
+      pipeline_commit: c18d9ea8e9c24a9e334bc0e6c0900b241162ea92
+      request_id: louvainpf
+      mode: full
+      execution_profile: palomar-standard-v1
+      options: '{"comparator_config_path":"palomar/Louvain/comparator.json","formalization_metadata_path":"palomar/Louvain/formalization.yaml","authorization_relationship":"I am a responsible author or maintainer"}'

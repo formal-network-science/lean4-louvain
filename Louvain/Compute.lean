@@ -328,30 +328,30 @@ theorem firstPhase_of_mem_runs (hk : ∀ i, k i = ∑ j, w i j) (hM : M = ∑ i,
   obtain rfl : c = c' := Fin.val_injective.comp_left hc'
   exact ⟨t, hr, (isLocalMax_comp Fin.val_injective).1 h2⟩
 
-/-- When every result of one sweep is a local maximum, these are the only results of the first
+/-- When every result of `t` sweeps is a local maximum, these are the only results of the first
 phase. -/
-theorem FirstPhase.mem_runs (hk : ∀ i, k i = ∑ j, w i j) (hM : M = ∑ i, k i) (hpos : 0 < M)
-    {σ : List (Fin n)} (hmax : ∀ L ∈ runs w k M σ (List.range n), isMax w k M L = true)
+theorem FirstPhase.mem_runs_sweeps (hk : ∀ i, k i = ∑ j, w i j) (hM : M = ∑ i, k i) (hpos : 0 < M)
+    {σ : List (Fin n)} (t : ℕ)
+    (hmax : ∀ L ∈ runs w k M (List.replicate t σ).flatten (List.range n), isMax w k M L = true)
     {c : Fin n → Fin n} (h : FirstPhase (natNetwork w hw) σ c) :
-    ∃ L ∈ runs w k M σ (List.range n), Fin.val ∘ c = label L := by
-  have key : ∀ d, Run (natNetwork w hw) σ id d →
-      ∃ L ∈ runs w k M σ (List.range n), Fin.val ∘ d = label L := by
+    ∃ L ∈ runs w k M (List.replicate t σ).flatten (List.range n), Fin.val ∘ c = label L := by
+  have key : ∀ d, Run (natNetwork w hw) (List.replicate t σ).flatten id d →
+      ∃ L ∈ runs w k M (List.replicate t σ).flatten (List.range n), Fin.val ∘ d = label L := by
     intro d hd
-    have hr : Run (natNetwork w hw) σ (label (List.range n)) (Fin.val ∘ d) := by
+    have hr : Run (natNetwork w hw) (List.replicate t σ).flatten (label (List.range n))
+        (Fin.val ∘ d) := by
       rw [label_range]
       exact hd.comp (f := (Fin.val : Fin n → ℕ)) Fin.val_injective
     obtain ⟨L, hL, -, h⟩ := (run_natNetwork_iff hk hM hpos (by simp)).1 hr
     exact ⟨L, hL, h⟩
-  obtain ⟨t, hr, hm⟩ := h
-  cases t with
-  | zero =>
-    simp only [List.replicate_zero, List.flatten_nil] at hr
-    cases hr
-    obtain ⟨d, hd⟩ := exists_run (natNetwork w hw) σ id
+  obtain ⟨s, hr, hm⟩ := h
+  rcases le_total s t with hst | hst
+  · obtain ⟨r, rfl⟩ := Nat.exists_eq_add_of_le hst
+    obtain ⟨d, hd⟩ := exists_run (G := natNetwork w hw) (List.replicate r σ).flatten c
     obtain rfl := hm.run_eq hd
-    exact key _ hd
-  | succ t =>
-    rw [List.replicate_succ, List.flatten_cons, run_append] at hr
+    exact key _ (by rw [List.replicate_add, List.flatten_append, run_append]; exact ⟨_, hr, hd⟩)
+  · obtain ⟨r, rfl⟩ := Nat.exists_eq_add_of_le hst
+    rw [List.replicate_add, List.flatten_append, run_append] at hr
     obtain ⟨d, h1, h2⟩ := hr
     obtain ⟨L, hL, hd⟩ := key d h1
     have hdm : IsLocalMax (natNetwork w hw) d := by
@@ -360,6 +360,80 @@ theorem FirstPhase.mem_runs (hk : ∀ i, k i = ∑ j, w i j) (hM : M = ∑ i, k 
     rw [hdm.run_eq h2]
     exact ⟨L, hL, hd⟩
 
+/-- When every result of one sweep is a local maximum, these are the only results of the first
+phase. -/
+theorem FirstPhase.mem_runs (hk : ∀ i, k i = ∑ j, w i j) (hM : M = ∑ i, k i) (hpos : 0 < M)
+    {σ : List (Fin n)} (hmax : ∀ L ∈ runs w k M σ (List.range n), isMax w k M L = true)
+    {c : Fin n → Fin n} (h : FirstPhase (natNetwork w hw) σ c) :
+    ∃ L ∈ runs w k M σ (List.range n), Fin.val ∘ c = label L := by
+  simpa using h.mem_runs_sweeps hk hM hpos 1 (by simpa using hmax)
+
 end FirstPhase
+
+section Passes
+
+open Compute
+
+variable {w : Fin n → Fin n → ℕ} {hw : ∀ i j, w i j = w j i} {k : Fin n → ℕ} {M : ℕ}
+
+/-- The first pass, when the first phase finds the communities of `q` for every breaking rule. -/
+theorem passInOrder_bot_iff (hk : ∀ i, k i = ∑ j, w i j) (hM : M = ∑ i, k i) (hpos : 0 < M)
+    {σ : List (Fin n)} (hσ : ∀ i, i ∈ σ) {κ : Type*} {q : Fin n → κ} (t : ℕ)
+    (h : ∀ L ∈ runs w k M (List.replicate t σ).flatten (List.range n), isMax w k M L = true ∧
+      ∀ i j, label L i = label L j ↔ q i = q j) {P : Setoid (Fin n)} :
+    PassInOrder (natNetwork w hw) ⊥ (σ.map (Quotient.mk ⊥)) P ↔ P = Setoid.ker q := by
+  have key : ∀ c, FirstPhase (natNetwork w hw) σ c → Setoid.ker c = Setoid.ker q := by
+    intro c hc
+    obtain ⟨L, hL, hcL⟩ := hc.mem_runs_sweeps hk hM hpos t fun L hL => (h L hL).1
+    refine Setoid.ext fun i j => ?_
+    change c i = c j ↔ q i = q j
+    rw [← (h L hL).2, ← hcL]
+    exact Fin.val_injective.eq_iff.symm
+  constructor
+  · intro hP
+    obtain ⟨c, hc, rfl⟩ := hP.firstPhase
+    refine key c ?_
+    have hid : (σ.map (Quotient.mk ⊥)).map (botEquiv (Fin n)) = σ := by
+      rw [List.map_map]
+      exact List.map_id σ
+    rwa [hid] at hc
+  · rintro rfl
+    obtain ⟨c, hc⟩ := exists_firstPhase (natNetwork w hw) hσ
+    rw [← key c hc]
+    exact hc.passInOrder
+
+variable {l : ℕ} {q : Fin n → Fin l} {w' : Fin l → Fin l → ℕ} {hw' : ∀ a b, w' a b = w' b a}
+  {k' : Fin l → ℕ} {M' : ℕ}
+
+open scoped Classical in
+/-- The network of the communities of `q`, from its weights. -/
+theorem isIso_aggregate_natNetwork (hq : Surjective q)
+    (h : ∀ a b, w' a b = ∑ i with q i = a, ∑ j with q j = b, w i j) :
+    IsIso (aggregate (natNetwork w hw) (Setoid.ker q)) (natNetwork w' hw')
+      (Setoid.quotientKerEquivOfSurjective q hq) :=
+  isIso_aggregate_ker hq fun a b => by
+    change ((w' a b : ℕ) : ℝ) = _
+    rw [h]; push_cast; rfl
+
+/-- The passes stop at the communities of `q` when no move improves the modularity on their
+network. -/
+theorem isStable_of_isMax (hq : Surjective q)
+    (h : ∀ a b, w' a b = ∑ i with q i = a, ∑ j with q j = b, w i j) (hw' : ∀ a b, w' a b = w' b a)
+    (hk : ∀ a, k' a = ∑ b, w' a b) (hM : M' = ∑ a, k' a) (hpos : 0 < M')
+    (hmax : isMax w' k' M' (List.range l) = true) :
+    IsStable (natNetwork w hw) (Setoid.ker q) := by
+  classical
+  have h1 : IsLocalMax (natNetwork w' hw') (label (List.range l)) :=
+    (isLocalMax_natNetwork_iff hk hM hpos).2 hmax
+  rw [label_range] at h1
+  have h2 := (isLocalMax_comp (f := (Fin.val : Fin l → ℕ)) Fin.val_injective (c := id)).1 h1
+  let e := Setoid.quotientKerEquivOfSurjective q hq
+  have h3 := (isIso_aggregate_natNetwork (hw := hw) (hw' := hw') hq h).symm.isLocalMax
+    e.symm.injective h2
+  have he : ⇑e.symm ∘ id ∘ ⇑e.symm.symm = id := by ext C; simp
+  rw [he] at h3
+  exact h3
+
+end Passes
 
 end Louvain
